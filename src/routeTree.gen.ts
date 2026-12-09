@@ -10,33 +10,218 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/_admin/route'
+import { Route as AuthenticatedInicioRouteImport } from './routes/_authenticated/inicio'
+import { Route as AuthenticatedMiBodaRouteImport } from './routes/_authenticated/mi-boda'
+import { Route as AuthenticatedMisBodasRouteImport } from './routes/_authenticated/mis-bodas'
+import { Route as AuthenticatedAdminCatalogoRouteImport } from './routes/_authenticated/_admin/catalogo'
+import { Route as AuthenticatedAdminPlantillasRouteImport } from './routes/_authenticated/_admin/plantillas'
+import { Route as AuthenticatedAdminProveedoresRouteImport } from './routes/_authenticated/_admin/proveedores'
+import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/_admin/usuarios'
+import { Route as AuthenticatedBodasBodaIdRouteImport } from './routes/_authenticated/bodas.$bodaId'
+import { Route as AuthenticatedAdminBodasIndexRouteImport } from './routes/_authenticated/_admin/bodas.index'
+import { Route as AuthenticatedAdminLeadsIndexRouteImport } from './routes/_authenticated/_admin/leads.index'
+import { Route as AuthenticatedAdminLeadsLeadIdRouteImport } from './routes/_authenticated/_admin/leads.$leadId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminRouteRoute = AuthenticatedAdminRouteRouteImport.update({
+  id: '/_admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedInicioRoute = AuthenticatedInicioRouteImport.update({
+  id: '/inicio',
+  path: '/inicio',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMiBodaRoute = AuthenticatedMiBodaRouteImport.update({
+  id: '/mi-boda',
+  path: '/mi-boda',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMisBodasRoute = AuthenticatedMisBodasRouteImport.update({
+  id: '/mis-bodas',
+  path: '/mis-bodas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminCatalogoRoute =
+  AuthenticatedAdminCatalogoRouteImport.update({
+    id: '/catalogo',
+    path: '/catalogo',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminPlantillasRoute =
+  AuthenticatedAdminPlantillasRouteImport.update({
+    id: '/plantillas',
+    path: '/plantillas',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminProveedoresRoute =
+  AuthenticatedAdminProveedoresRouteImport.update({
+    id: '/proveedores',
+    path: '/proveedores',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminUsuariosRoute =
+  AuthenticatedAdminUsuariosRouteImport.update({
+    id: '/usuarios',
+    path: '/usuarios',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedBodasBodaIdRoute =
+  AuthenticatedBodasBodaIdRouteImport.update({
+    id: '/bodas/$bodaId',
+    path: '/bodas/$bodaId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminBodasIndexRoute =
+  AuthenticatedAdminBodasIndexRouteImport.update({
+    id: '/bodas/',
+    path: '/bodas/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminLeadsIndexRoute =
+  AuthenticatedAdminLeadsIndexRouteImport.update({
+    id: '/leads/',
+    path: '/leads/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminLeadsLeadIdRoute =
+  AuthenticatedAdminLeadsLeadIdRouteImport.update({
+    id: '/leads/$leadId',
+    path: '/leads/$leadId',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/inicio': typeof AuthenticatedInicioRoute
+  '/mi-boda': typeof AuthenticatedMiBodaRoute
+  '/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/catalogo': typeof AuthenticatedAdminCatalogoRoute
+  '/plantillas': typeof AuthenticatedAdminPlantillasRoute
+  '/proveedores': typeof AuthenticatedAdminProveedoresRoute
+  '/usuarios': typeof AuthenticatedAdminUsuariosRoute
+  '/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
+  '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/bodas/': typeof AuthenticatedAdminBodasIndexRoute
+  '/leads/': typeof AuthenticatedAdminLeadsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/inicio': typeof AuthenticatedInicioRoute
+  '/mi-boda': typeof AuthenticatedMiBodaRoute
+  '/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/catalogo': typeof AuthenticatedAdminCatalogoRoute
+  '/plantillas': typeof AuthenticatedAdminPlantillasRoute
+  '/proveedores': typeof AuthenticatedAdminProveedoresRoute
+  '/usuarios': typeof AuthenticatedAdminUsuariosRoute
+  '/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
+  '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/bodas': typeof AuthenticatedAdminBodasIndexRoute
+  '/leads': typeof AuthenticatedAdminLeadsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/_admin': typeof AuthenticatedAdminRouteRouteWithChildren
+  '/_authenticated/inicio': typeof AuthenticatedInicioRoute
+  '/_authenticated/mi-boda': typeof AuthenticatedMiBodaRoute
+  '/_authenticated/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/_authenticated/_admin/catalogo': typeof AuthenticatedAdminCatalogoRoute
+  '/_authenticated/_admin/plantillas': typeof AuthenticatedAdminPlantillasRoute
+  '/_authenticated/_admin/proveedores': typeof AuthenticatedAdminProveedoresRoute
+  '/_authenticated/_admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
+  '/_authenticated/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
+  '/_authenticated/_admin/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/_authenticated/_admin/bodas/': typeof AuthenticatedAdminBodasIndexRoute
+  '/_authenticated/_admin/leads/': typeof AuthenticatedAdminLeadsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/reset-password'
+    | '/inicio'
+    | '/mi-boda'
+    | '/mis-bodas'
+    | '/catalogo'
+    | '/plantillas'
+    | '/proveedores'
+    | '/usuarios'
+    | '/bodas/$bodaId'
+    | '/leads/$leadId'
+    | '/bodas/'
+    | '/leads/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/auth'
+    | '/reset-password'
+    | '/inicio'
+    | '/mi-boda'
+    | '/mis-bodas'
+    | '/catalogo'
+    | '/plantillas'
+    | '/proveedores'
+    | '/usuarios'
+    | '/bodas/$bodaId'
+    | '/leads/$leadId'
+    | '/bodas'
+    | '/leads'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/auth'
+    | '/reset-password'
+    | '/_authenticated/_admin'
+    | '/_authenticated/inicio'
+    | '/_authenticated/mi-boda'
+    | '/_authenticated/mis-bodas'
+    | '/_authenticated/_admin/catalogo'
+    | '/_authenticated/_admin/plantillas'
+    | '/_authenticated/_admin/proveedores'
+    | '/_authenticated/_admin/usuarios'
+    | '/_authenticated/bodas/$bodaId'
+    | '/_authenticated/_admin/leads/$leadId'
+    | '/_authenticated/_admin/bodas/'
+    | '/_authenticated/_admin/leads/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +233,164 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_admin': {
+      id: '/_authenticated/_admin'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedAdminRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/inicio': {
+      id: '/_authenticated/inicio'
+      path: '/inicio'
+      fullPath: '/inicio'
+      preLoaderRoute: typeof AuthenticatedInicioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mi-boda': {
+      id: '/_authenticated/mi-boda'
+      path: '/mi-boda'
+      fullPath: '/mi-boda'
+      preLoaderRoute: typeof AuthenticatedMiBodaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mis-bodas': {
+      id: '/_authenticated/mis-bodas'
+      path: '/mis-bodas'
+      fullPath: '/mis-bodas'
+      preLoaderRoute: typeof AuthenticatedMisBodasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/_admin/catalogo': {
+      id: '/_authenticated/_admin/catalogo'
+      path: '/catalogo'
+      fullPath: '/catalogo'
+      preLoaderRoute: typeof AuthenticatedAdminCatalogoRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/plantillas': {
+      id: '/_authenticated/_admin/plantillas'
+      path: '/plantillas'
+      fullPath: '/plantillas'
+      preLoaderRoute: typeof AuthenticatedAdminPlantillasRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/proveedores': {
+      id: '/_authenticated/_admin/proveedores'
+      path: '/proveedores'
+      fullPath: '/proveedores'
+      preLoaderRoute: typeof AuthenticatedAdminProveedoresRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/usuarios': {
+      id: '/_authenticated/_admin/usuarios'
+      path: '/usuarios'
+      fullPath: '/usuarios'
+      preLoaderRoute: typeof AuthenticatedAdminUsuariosRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/bodas/$bodaId': {
+      id: '/_authenticated/bodas/$bodaId'
+      path: '/bodas/$bodaId'
+      fullPath: '/bodas/$bodaId'
+      preLoaderRoute: typeof AuthenticatedBodasBodaIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/_admin/bodas/': {
+      id: '/_authenticated/_admin/bodas/'
+      path: '/bodas'
+      fullPath: '/bodas/'
+      preLoaderRoute: typeof AuthenticatedAdminBodasIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/leads/': {
+      id: '/_authenticated/_admin/leads/'
+      path: '/leads'
+      fullPath: '/leads/'
+      preLoaderRoute: typeof AuthenticatedAdminLeadsIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/leads/$leadId': {
+      id: '/_authenticated/_admin/leads/$leadId'
+      path: '/leads/$leadId'
+      fullPath: '/leads/$leadId'
+      preLoaderRoute: typeof AuthenticatedAdminLeadsLeadIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
   }
 }
 
+interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminCatalogoRoute: typeof AuthenticatedAdminCatalogoRoute
+  AuthenticatedAdminPlantillasRoute: typeof AuthenticatedAdminPlantillasRoute
+  AuthenticatedAdminProveedoresRoute: typeof AuthenticatedAdminProveedoresRoute
+  AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
+  AuthenticatedAdminLeadsLeadIdRoute: typeof AuthenticatedAdminLeadsLeadIdRoute
+  AuthenticatedAdminBodasIndexRoute: typeof AuthenticatedAdminBodasIndexRoute
+  AuthenticatedAdminLeadsIndexRoute: typeof AuthenticatedAdminLeadsIndexRoute
+}
+
+const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
+  {
+    AuthenticatedAdminCatalogoRoute: AuthenticatedAdminCatalogoRoute,
+    AuthenticatedAdminPlantillasRoute: AuthenticatedAdminPlantillasRoute,
+    AuthenticatedAdminProveedoresRoute: AuthenticatedAdminProveedoresRoute,
+    AuthenticatedAdminUsuariosRoute: AuthenticatedAdminUsuariosRoute,
+    AuthenticatedAdminLeadsLeadIdRoute: AuthenticatedAdminLeadsLeadIdRoute,
+    AuthenticatedAdminBodasIndexRoute: AuthenticatedAdminBodasIndexRoute,
+    AuthenticatedAdminLeadsIndexRoute: AuthenticatedAdminLeadsIndexRoute,
+  }
+
+const AuthenticatedAdminRouteRouteWithChildren =
+  AuthenticatedAdminRouteRoute._addFileChildren(
+    AuthenticatedAdminRouteRouteChildren,
+  )
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRouteRoute: typeof AuthenticatedAdminRouteRouteWithChildren
+  AuthenticatedInicioRoute: typeof AuthenticatedInicioRoute
+  AuthenticatedMiBodaRoute: typeof AuthenticatedMiBodaRoute
+  AuthenticatedMisBodasRoute: typeof AuthenticatedMisBodasRoute
+  AuthenticatedBodasBodaIdRoute: typeof AuthenticatedBodasBodaIdRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRouteRoute: AuthenticatedAdminRouteRouteWithChildren,
+  AuthenticatedInicioRoute: AuthenticatedInicioRoute,
+  AuthenticatedMiBodaRoute: AuthenticatedMiBodaRoute,
+  AuthenticatedMisBodasRoute: AuthenticatedMisBodasRoute,
+  AuthenticatedBodasBodaIdRoute: AuthenticatedBodasBodaIdRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

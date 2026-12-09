@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Data access: pages read and write through the browser Supabase client under RLS, with `queryOptions` in `src/lib/queries.ts`; server functions only for work needing the service role (`src/lib/users.functions.ts`). Why: RLS is the single source of access rules for the three roles.
+- Roles live in `user_roles` (`admin`, `planner`, `cliente`); wedding access goes through the SQL helpers `can_access_wedding` / `is_wedding_staff`. Why: avoid recursive policies and client-side role trust.
+- Team-only pages live under `src/routes/_authenticated/_admin/`; pages shared with planners or couples sit directly under `_authenticated/`. Why: one guard per audience.
+- Status values are stored as slugs; Spanish labels and option lists live in `src/lib/labels.ts`. Why: labels can change without data migrations.
+- Business rules that are pure logic (lead inactivity, budget total, template variables) live in `src/lib/rules.ts` with tests in `src/test/rules.test.ts`. Automatic milestones, design versions, seating history and notifications are database triggers.
+- All media is private in the `media` bucket (`leads/<id>/`, `weddings/<id>/…`, `products/`) and shown via signed URLs (`src/lib/media.ts`). Why: couples and planners may only see their own wedding's files.
+- Notifications are created only in the database (triggers and `generate_reminders()`), never from the browser.

@@ -1,0 +1,213 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AlertCircle, CalendarHeart, Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+import { supabase } from "@/integrations/supabase/client";
+import { leadsQuery, usersQuery, type Lead } from "@/lib/queries";
+import { LEAD_SOURCES, LEAD_STATUSES, labelOf } from "@/lib/labels";
+import { daysWithoutActivity, formatShortDate, isStaleLead } from "@/lib/rules";
+import { uploadImage } from "@/lib/media";
+import { Field, FileButton, PageHeader, Pill, SimpleSelect } from "@/components/bits";
+import { Kanban } from "@/components/kanban";
+import { LeadForm, leadToValues, valuesToRow } from "@/components/lead-form";
+import { RouteError, RouteNotFound } from "@/components/route-states";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
+const searchSchema = z.object({
+  canal: z.string().optional(),
+  planner: z.string().optional(),
+  desde: z.string().optional(),
+  hasta: z.string().optional(),
+});
+
+export const Route = createFileRoute("/_authenticated/_admin/leads/")({
+  validateSearch: searchSchema,
+  loader: ({ context }) =>
+    Promise.all([context.queryClient.ensureQueryData(leadsQuery), context.queryClient.ensureQueryData(usersQuery)]),
+  head: () => ({ meta: [{ title: "Leads · Momento280" }, { name: "description", content: "Pipeline de leads de Momento280." }] }),
+  component: LeadsPage,
+  errorComponent: RouteError,
+  notFoundComponent: RouteNotFound,
+});
+
+function LeadsPage() {
+  const { data: leads } = useSuspenseQuery(leadsQuery);
+  const { data: users } = useSuspenseQuery(usersQuery);
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const qc = useQueryClient();
+  const planners = users.filter((u) => u.role === "planner");
+  const [creating, setCreating] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [discard, setDiscard] = useState<{ id: string; reason: string } | null>(null);
+
+  const filtered = leads.filter((l) => {
+    if (search.canal && l.source !== search.canal) return false;
+    if (search.planner && l.planner_id !== search.planner) return false;
+    if (search.desde && (!l.wedding_date || l.wedding_date < search.desde)) return false;
+    if (search.hasta && (!l.wedding_date || l.wedding_date > search.hasta)) return false;
+    return true;
+  });
+
+  const move = useMutation({
+    mutationFn: async (p: { id: string; status: string; reason?: string }) => {
+      const { error } = await supabase
+        .from("leads")
+        .update({ status: p.status, ...(p.reason !== undefined ? { discard_reason: p.reason || null } : {}) })
+        .eq("id", p.id);
+      if (error) throw new Error(error.message);
+    },
+    onMutate: async (p) => {
+      await qc.cancelQueries({ queryKey: ["leads"] });
+      qc.setQueryData(leadsQuery.queryKey, (old) => old?.map((l) => (l.id === p.id ? { ...l, status: p.status } : l)));
+    },
+    onError: () => toast.error("No se ha podido mover el lead."),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["leads"] }),
+  });
+
+  const create = useMutation({
+    mutationFn: async (row: ReturnType<typeof valuesToRow>) => {
+      const id = crypto.randomUUID();
+      const images = await Promise.all(files.map((f) => uploadImage(`leads/${id}`, f)));
+      const { error } = await supabase.from("leads").insert({ ...row, id, images });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      toast.success("Lead creado.");
+      setCreating(false);
+      setFiles([]);
+      void qc.invalidateQueries({ queryKey: ["leads"] });
+    },
+    onError: () => toast.error("No se ha podido crear el lead."),
+  });
+
+  function onMove(id: string, status: string) {
+    const lead = leads.find((l) => l.id === id);
+    if (!lead || lead.status === status) return;
+    if (status === "descartado") setDiscard({ id, reason: lead.discard_reason ?? "" });
+    else move.mutate({ id, status });
+  }
+
+  const setFilter = (key: "canal" | "planner" | "desde" | "hasta", value: string) =>
+    navigate({ to: ".", search: (prev) => ({ ...prev, [key]: value && value !== "todos" ? value : undefined }), replace: true });
+
+  return (
+    <div>
+      <PageHeader eyebrow="Pipeline" title="Leads">
+        <Button variant="gold" onClick={() => setCreating(true)}>
+          <Plus /> Nuevo lead
+        </Button>
+      </PageHeader>
+
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Field label="Canal">
+          <SimpleSelect label="Filtrar por canal" value={search.canal ?? "todos"} onChange={(v) => setFilter("canal", v)} options={[{ value: "todos", label: "Todos los canales" }, ...LEAD_SOURCES]} />
+        </Field>
+        <Field label="Planner">
+          <SimpleSelect
+            label="Filtrar por planner"
+            value={search.planner ?? "todos"}
+            onChange={(v) => setFilter("planner", v)}
+            options={[{ value: "todos", label: "Todas las planners" }, ...planners.map((p) => ({ value: p.id, label: p.full_name }))]}
+          />
+        </Field>
+        <Field label="Boda desde">
+          <Input aria-label="Boda desde" type="date" value={search.desde ?? ""} onChange={(e) => setFilter("desde", e.target.value)} />
+        </Field>
+        <Field label="Boda hasta">
+          <Input aria-label="Boda hasta" type="date" value={search.hasta ?? ""} onChange={(e) => setFilter("hasta", e.target.value)} />
+        </Field>
+      </div>
+
+      <Kanban
+        columns={LEAD_STATUSES}
+        items={filtered}
+        getId={(l) => l.id}
+        getStatus={(l) => l.status}
+        onMove={onMove}
+        renderCard={(l) => <LeadCard lead={l} />}
+      />
+
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">Nuevo lead</DialogTitle>
+            <DialogDescription>Registra un contacto entrante.</DialogDescription>
+          </DialogHeader>
+          <LeadForm
+            initial={leadToValues(null)}
+            planners={planners}
+            onSubmit={(v) => create.mutate(valuesToRow(v))}
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <FileButton label="Adjuntar imágenes" multiple onFiles={(f) => setFiles((p) => [...p, ...f])} />
+                  {files.length > 0 && <span className="text-sm text-muted-foreground">{files.length} imagen(es)</span>}
+                </div>
+                <Button type="submit" disabled={create.isPending}>
+                  Crear lead
+                </Button>
+              </div>
+            }
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={discard !== null} onOpenChange={(o) => !o && setDiscard(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">Descartar lead</DialogTitle>
+            <DialogDescription>Anota el motivo para tenerlo de referencia.</DialogDescription>
+          </DialogHeader>
+          <Textarea aria-label="Motivo de descarte" rows={3} value={discard?.reason ?? ""} onChange={(e) => setDiscard((d) => (d ? { ...d, reason: e.target.value } : d))} />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDiscard(null)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => {
+                if (discard) move.mutate({ id: discard.id, status: "descartado", reason: discard.reason });
+                setDiscard(null);
+              }}
+            >
+              Descartar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function LeadCard({ lead }: { lead: Lead }) {
+  const days = daysWithoutActivity(lead);
+  const stale = isStaleLead(lead);
+  return (
+    <Link
+      to="/leads/$leadId"
+      params={{ leadId: lead.id }}
+      draggable={false}
+      className="block rounded-lg border bg-card p-3 shadow-soft transition-colors hover:border-gold"
+    >
+      <p className="truncate font-medium">{lead.contact_name}</p>
+      <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+        <CalendarHeart className="size-3.5 shrink-0" /> {formatShortDate(lead.wedding_date)}
+      </p>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <Pill>{labelOf(LEAD_SOURCES, lead.source)}</Pill>
+        {stale ? (
+          <Pill tone="red">
+            <AlertCircle className="size-3" /> {days} días sin actividad
+          </Pill>
+        ) : (
+          <span className="text-xs text-muted-foreground">{days === 0 ? "Actividad hoy" : `${days} ${days === 1 ? "día" : "días"} sin actividad`}</span>
+        )}
+      </div>
+    </Link>
+  );
+}

@@ -1,0 +1,108 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { BookOpen, Heart, LogOut, Mail, Menu, Truck, Users, Inbox } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import type { Me } from "@/lib/queries";
+import { ROLE_LABELS } from "@/lib/labels";
+import { Wordmark } from "@/components/brand";
+import { NotificationsBell } from "@/components/notifications-bell";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+
+const linkBase =
+  "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
+const linkActive = { className: "bg-sidebar-accent text-sidebar-accent-foreground font-medium" };
+
+function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
+  const props = { className: linkBase, activeProps: linkActive, ...(onNavigate ? { onClick: onNavigate } : {}) };
+  return (
+    <nav className="grid gap-1" aria-label="Principal">
+      <Link to="/leads" {...props}>
+        <Inbox className="size-4" /> Leads
+      </Link>
+      <Link to="/bodas" {...props}>
+        <Heart className="size-4" /> Bodas
+      </Link>
+      <Link to="/catalogo" {...props}>
+        <BookOpen className="size-4" /> Catálogo
+      </Link>
+      <Link to="/proveedores" {...props}>
+        <Truck className="size-4" /> Proveedores
+      </Link>
+      <Link to="/usuarios" {...props}>
+        <Users className="size-4" /> Usuarios
+      </Link>
+      <Link to="/plantillas" {...props}>
+        <Mail className="size-4" /> Plantillas de email
+      </Link>
+    </nav>
+  );
+}
+
+export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const isAdmin = me.role === "admin";
+
+  async function signOut() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    void navigate({ to: "/auth", replace: true });
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      {isAdmin && (
+        <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-sidebar p-4 lg:flex">
+          <Link to="/inicio" className="px-3 py-4">
+            <Wordmark />
+          </Link>
+          <div className="mt-4 flex-1">
+            <AdminNav />
+          </div>
+          <p className="px-3 text-xs text-muted-foreground">Cartelería y diseño para bodas</p>
+        </aside>
+      )}
+      <div className={isAdmin ? "lg:pl-60" : ""}>
+        <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-sm">
+          <div className="mx-auto grid h-16 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              {isAdmin && (
+                <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+                  <SheetTrigger asChild>
+                    <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Abrir menú">
+                      <Menu />
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side="left" className="w-72 bg-sidebar p-4">
+                    <SheetTitle className="px-3 py-4">
+                      <Wordmark />
+                    </SheetTitle>
+                    <AdminNav onNavigate={() => setMenuOpen(false)} />
+                  </SheetContent>
+                </Sheet>
+              )}
+              <Link to="/inicio" className={isAdmin ? "truncate lg:hidden" : "truncate"}>
+                <Wordmark />
+              </Link>
+            </div>
+            <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+              <div className="hidden text-right sm:block">
+                <p className="text-sm leading-tight">{me.fullName}</p>
+                <p className="text-xs text-muted-foreground">{me.role ? ROLE_LABELS[me.role] : ""}</p>
+              </div>
+              {me.role && <NotificationsBell role={me.role} />}
+              <Button variant="ghost" size="icon" onClick={signOut} aria-label="Cerrar sesión">
+                <LogOut />
+              </Button>
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      </div>
+    </div>
+  );
+}

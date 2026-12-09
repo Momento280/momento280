@@ -1,0 +1,90 @@
+export type Option = { value: string; label: string };
+
+export const LEAD_STATUSES: Option[] = [
+  { value: "nuevo", label: "Nuevo" },
+  { value: "contactado", label: "Contactado" },
+  { value: "presupuesto_enviado", label: "Presupuesto enviado" },
+  { value: "esperando_respuesta", label: "Esperando respuesta" },
+  { value: "aceptado", label: "Aceptado" },
+  { value: "descartado", label: "Descartado" },
+];
+
+export const LEAD_SOURCES: Option[] = [
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "email", label: "Email" },
+  { value: "instagram", label: "Instagram" },
+  { value: "web", label: "Web" },
+  { value: "otro", label: "Otro" },
+];
+
+export const ACTIVITY_TYPES: Option[] = [
+  { value: "llamada", label: "Llamada" },
+  { value: "email", label: "Email enviado" },
+  { value: "whatsapp", label: "WhatsApp enviado" },
+  { value: "reunion", label: "Reunión" },
+  { value: "nota", label: "Nota interna" },
+];
+
+export const WEDDING_STATUSES: Option[] = [
+  { value: "presupuesto_aceptado", label: "Presupuesto aceptado" },
+  { value: "en_diseno", label: "En diseño" },
+  { value: "disenos_aprobados", label: "Diseños aprobados" },
+  { value: "en_produccion", label: "En producción" },
+  { value: "entregado", label: "Entregado" },
+];
+
+export const BUDGET_STATUSES: Option[] = [
+  { value: "borrador", label: "Borrador" },
+  { value: "enviado", label: "Enviado" },
+  { value: "aceptado", label: "Aceptado" },
+  { value: "pagado_75", label: "Pagado 75%" },
+  { value: "pagado_100", label: "Pagado 100%" },
+];
+
+export const PRODUCT_CATEGORIES: Option[] = [
+  { value: "welcome", label: "Welcome" },
+  { value: "seating_plan", label: "Seating plan" },
+  { value: "minutas", label: "Minutas" },
+  { value: "meseros", label: "Meseros" },
+  { value: "otros", label: "Otros" },
+];
+
+export const DESIGN_STATUSES: Option[] = [
+  { value: "propuesta", label: "Propuesta" },
+  { value: "en_revision", label: "En revisión" },
+  { value: "cambios_solicitados", label: "Cambios solicitados" },
+  { value: "aprobado", label: "Aprobado" },
+];
+
+export const MENUS: Option[] = [
+  { value: "normal", label: "Normal" },
+  { value: "vegetariano", label: "Vegetariano" },
+  { value: "vegano", label: "Vegano" },
+  { value: "celiaco", label: "Celíaco" },
+  { value: "otro", label: "Otro" },
+];
+
+export const SUPPLIER_TYPES: Option[] = [
+  { value: "metacrilato", label: "Metacrilato" },
+  { value: "carpinteria", label: "Carpintería" },
+  { value: "papeleria", label: "Papelería" },
+  { value: "imprenta", label: "Imprenta" },
+  { value: "transporte", label: "Transporte" },
+  { value: "otro", label: "Otro" },
+];
+
+export const SUPPLIER_STATUSES: Option[] = [
+  { value: "pendiente", label: "Pendiente de pedir" },
+  { value: "pedido", label: "Pedido" },
+  { value: "recibido", label: "Recibido" },
+];
+
+export const ROLE_LABELS: Record<string, string> = {
+  admin: "Equipo Momento280",
+  planner: "Wedding planner",
+  cliente: "Novios",
+};
+
+export function labelOf(options: Option[], value: string | null | undefined): string {
+  return options.find((o) => o.value === value)?.label ?? value ?? "";
+}

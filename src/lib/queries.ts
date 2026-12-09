@@ -1,0 +1,166 @@
+import { queryOptions } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
+
+export type Role = "admin" | "planner" | "cliente";
+export type Me = { id: string; email: string; fullName: string; role: Role | null };
+export type Lead = Tables<"leads">;
+export type Wedding = Tables<"weddings">;
+export type AppUser = Tables<"profiles"> & { role: Role | null };
+
+function must<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+// The row type is passed explicitly: inferring it from the client's result union collapses to never.
+function maybe<T>(res: { data: unknown; error: { message: string } | null }): T | null {
+  if (res.error) throw new Error(res.error.message);
+  return (res.data as T | null) ?? null;
+}
+
+export const meQuery = queryOptions({
+  queryKey: ["me"],
+  staleTime: 5 * 60_000,
+  queryFn: async (): Promise<Me | null> => {
+    const { data } = await supabase.auth.getUser();
+    const user = data.user;
+    if (!user) return null;
+    const [profile, roles] = await Promise.all([
+      supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+      supabase.from("user_roles").select("role").eq("user_id", user.id),
+    ]);
+    return {
+      id: user.id,
+      email: user.email ?? "",
+      fullName: profile.data?.full_name || user.email || "",
+      role: roles.data?.[0]?.role ?? null,
+    };
+  },
+});
+
+export const leadsQuery = queryOptions({
+  queryKey: ["leads"],
+  queryFn: async () => must(await supabase.from("leads").select("*").order("created_at", { ascending: false })),
+});
+
+export const leadQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["leads", id],
+    queryFn: async () => {
+      const [lead, activities, wedding] = await Promise.all([
+        supabase.from("leads").select("*").eq("id", id).maybeSingle(),
+        supabase.from("lead_activities").select("*").eq("lead_id", id).order("occurred_at", { ascending: false }),
+        supabase.from("weddings").select("id, name").eq("lead_id", id).limit(1),
+      ]);
+      const l = maybe<Lead>(lead);
+      if (!l) return null;
+      return { lead: l, activities: must(activities), wedding: must(wedding)[0] ?? null };
+    },
+  });
+
+export const usersQuery = queryOptions({
+  queryKey: ["users"],
+  queryFn: async (): Promise<AppUser[]> => {
+    const [profiles, roles] = await Promise.all([
+      supabase.from("profiles").select("*").order("full_name"),
+      supabase.from("user_roles").select("user_id, role"),
+    ]);
+    const byUser = new Map(must(roles).map((r) => [r.user_id, r.role]));
+    return must(profiles).map((p) => ({ ...p, role: byUser.get(p.id) ?? null }));
+  },
+});
+
+export const weddingsQuery = queryOptions({
+  queryKey: ["weddings"],
+  queryFn: async () => must(await supabase.from("weddings").select("*").order("wedding_date")),
+});
+
+export const weddingQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["weddings", id],
+    queryFn: async () => maybe<Wedding>(await supabase.from("weddings").select("*").eq("id", id).maybeSingle()),
+  });
+
+export const weddingClientsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["weddings", id, "clients"],
+    queryFn: async () => must(await supabase.from("wedding_clients").select("user_id").eq("wedding_id", id)),
+  });
+
+export const weddingNotesQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["weddings", id, "notes"],
+    queryFn: async () => maybe<{ notes: string }>(await supabase.from("wedding_notes").select("notes").eq("wedding_id", id).maybeSingle()),
+  });
+
+export const budgetQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["weddings", id, "budget"],
+    queryFn: async () => {
+      const [budget, items] = await Promise.all([
+        supabase.from("budgets").select("*").eq("wedding_id", id).maybeSingle(),
+        supabase.from("budget_items").select("*").eq("wedding_id", id).order("created_at"),
+      ]);
+      return { budget: maybe<Tables<"budgets">>(budget), items: must(items) };
+    },
+  });
+
+export const designsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["weddings", id, "designs"],
+    queryFn: async () => {
+      const [designs, comments] = await Promise.all([
+        supabase.from("designs").select("*").eq("wedding_id", id).order("created_at", { ascending: false }),
+        supabase.from("design_comments").select("*").eq("wedding_id", id).order("created_at"),
+      ]);
+      return { designs: must(designs), comments: must(comments) };
+    },
+  });
+
+export const seatingQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["weddings", id, "seating"],
+    queryFn: async () => {
+      const [tables, guests, changes] = await Promise.all([
+        supabase.from("seating_tables").select("*").eq("wedding_id", id).order("position"),
+        supabase.from("guests").select("*").eq("wedding_id", id).order("created_at"),
+        supabase.from("seating_changes").select("*").eq("wedding_id", id).order("created_at", { ascending: false }).limit(50),
+      ]);
+      return { tables: must(tables), guests: must(guests), changes: must(changes) };
+    },
+  });
+
+export const milestonesQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["weddings", id, "milestones"],
+    queryFn: async () => must(await supabase.from("milestones").select("*").eq("wedding_id", id).order("due_date")),
+  });
+
+export const weddingSuppliersQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["weddings", id, "suppliers"],
+    queryFn: async () => must(await supabase.from("wedding_suppliers").select("*").eq("wedding_id", id)),
+  });
+
+export const suppliersQuery = queryOptions({
+  queryKey: ["suppliers"],
+  queryFn: async () => must(await supabase.from("suppliers").select("*").order("name")),
+});
+
+export const productsQuery = queryOptions({
+  queryKey: ["products"],
+  queryFn: async () => must(await supabase.from("products").select("*").order("category").order("name")),
+});
+
+export const templatesQuery = queryOptions({
+  queryKey: ["templates"],
+  queryFn: async () => must(await supabase.from("email_templates").select("*").order("name")),
+});
+
+export const notificationsQuery = queryOptions({
+  queryKey: ["notifications"],
+  refetchInterval: 60_000,
+  queryFn: async () =>
+    must(await supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(40)),
+});

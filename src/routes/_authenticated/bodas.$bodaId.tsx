@@ -1,0 +1,256 @@
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ArrowLeft, CalendarHeart, Users } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+import { supabase } from "@/integrations/supabase/client";
+import { meQuery, usersQuery, weddingClientsQuery, weddingNotesQuery, weddingQuery, type Wedding } from "@/lib/queries";
+import { WEDDING_STATUSES, labelOf } from "@/lib/labels";
+import { daysUntil, formatDate } from "@/lib/rules";
+import { Field, Pill, SimpleSelect } from "@/components/bits";
+import { RouteError, RouteNotFound } from "@/components/route-states";
+import { BudgetTab } from "@/components/wedding/budget-tab";
+import { DesignsSection } from "@/components/wedding/designs-section";
+import { Moodboard } from "@/components/wedding/moodboard";
+import { SeatingSection } from "@/components/wedding/seating-section";
+import { StatusSteps } from "@/components/wedding/status-steps";
+import { SuppliersTab } from "@/components/wedding/suppliers-tab";
+import { TimelineSection } from "@/components/wedding/timeline-section";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+
+export const Route = createFileRoute("/_authenticated/bodas/$bodaId")({
+  validateSearch: z.object({ tab: z.string().optional() }),
+  loader: async ({ context, params }) => {
+    const wedding = await context.queryClient.ensureQueryData(weddingQuery(params.bodaId));
+    if (!wedding) throw notFound();
+  },
+  head: () => ({ meta: [{ title: "Boda · Momento280" }, { name: "robots", content: "noindex" }] }),
+  component: WeddingPage,
+  errorComponent: RouteError,
+  notFoundComponent: RouteNotFound,
+});
+
+function WeddingPage() {
+  const { bodaId } = Route.useParams();
+  const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: wedding } = useSuspenseQuery(weddingQuery(bodaId));
+  const { data: me } = useSuspenseQuery(meQuery);
+  if (!wedding || !me?.role) return <RouteNotFound />;
+  const isAdmin = me.role === "admin";
+  const left = daysUntil(wedding.wedding_date);
+  const tabs = [
+    { value: "resumen", label: "Resumen" },
+    { value: "presupuesto", label: "Presupuesto" },
+    { value: "disenos", label: "Diseños" },
+    { value: "seating", label: "Seating" },
+    ...(isAdmin ? [{ value: "proveedores", label: "Proveedores" }] : []),
+    { value: "timeline", label: "Timeline" },
+  ];
+  const active = tabs.some((t) => t.value === tab) ? (tab ?? "resumen") : "resumen";
+
+  return (
+    <div>
+      {isAdmin ? (
+        <Link to="/bodas" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" /> Bodas
+        </Link>
+      ) : (
+        <Link to="/mis-bodas" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" /> Mis bodas
+        </Link>
+      )}
+      <div className="mb-6">
+        <p className="eyebrow mb-1">{labelOf(WEDDING_STATUSES, wedding.status)}</p>
+        <h1 className="text-4xl sm:text-5xl">{wedding.name}</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <CalendarHeart className="size-4" /> {formatDate(wedding.wedding_date)}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Users className="size-4" /> {wedding.guests ?? "—"} invitados
+          </span>
+          {left >= 0 && <Pill tone="gold">Faltan {left} días</Pill>}
+        </div>
+      </div>
+
+      <Tabs value={active} onValueChange={(v) => navigate({ to: ".", search: { tab: v }, replace: true })}>
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <TabsList className={isAdmin ? "h-auto" : "h-auto gap-1 p-1.5"}>
+            {tabs.map((t) => (
+              <TabsTrigger key={t.value} value={t.value} className={isAdmin ? "px-4 py-2" : "px-5 py-3 text-base"}>
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        <TabsContent value="resumen" className="mt-6">
+          <Summary wedding={wedding} isAdmin={isAdmin} />
+        </TabsContent>
+        <TabsContent value="presupuesto" className="mt-6">
+          <BudgetTab weddingId={wedding.id} canEdit={isAdmin} />
+        </TabsContent>
+        <TabsContent value="disenos" className="mt-6">
+          <DesignsSection weddingId={wedding.id} role={me.role} />
+        </TabsContent>
+        <TabsContent value="seating" className="mt-6">
+          <SeatingSection weddingId={wedding.id} canEdit showHistory />
+        </TabsContent>
+        {isAdmin && (
+          <TabsContent value="proveedores" className="mt-6">
+            <SuppliersTab weddingId={wedding.id} />
+          </TabsContent>
+        )}
+        <TabsContent value="timeline" className="mt-6">
+          <TimelineSection weddingId={wedding.id} weddingDate={wedding.wedding_date} canEdit={isAdmin} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function Summary({ wedding, isAdmin }: { wedding: Wedding; isAdmin: boolean }) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid content-start gap-6">
+        <section className="rounded-xl border bg-card p-5 shadow-soft">
+          <h2 className="mb-5 text-2xl">Estado del proyecto</h2>
+          <StatusSteps status={wedding.status} />
+        </section>
+        <section className="rounded-xl border bg-card p-5 shadow-soft">
+          <h2 className="mb-4 text-2xl">Moodboard</h2>
+          <Moodboard wedding={wedding} canEdit={isAdmin} />
+        </section>
+      </div>
+      {isAdmin && <AdminPanel wedding={wedding} />}
+    </div>
+  );
+}
+
+function AdminPanel({ wedding }: { wedding: Wedding }) {
+  const qc = useQueryClient();
+  const { data: users = [] } = useQuery(usersQuery);
+  const { data: clients = [] } = useQuery(weddingClientsQuery(wedding.id));
+  const { data: notes } = useQuery(weddingNotesQuery(wedding.id));
+  const [form, setForm] = useState({
+    name: wedding.name,
+    date: wedding.wedding_date,
+    guests: wedding.guests != null ? String(wedding.guests) : "",
+    status: wedding.status,
+    planner: wedding.planner_id ?? "none",
+  });
+  const planners = users.filter((u) => u.role === "planner");
+  const couples = users.filter((u) => u.role === "cliente");
+  const fail = () => toast.error("No se ha podido guardar.");
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from("weddings")
+        .update({ name: form.name.trim(), wedding_date: form.date, guests: form.guests ? Number(form.guests) : null, status: form.status, planner_id: form.planner === "none" ? null : form.planner })
+        .eq("id", wedding.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      toast.success("Boda guardada.");
+      void qc.invalidateQueries({ queryKey: ["weddings"] });
+    },
+    onError: fail,
+  });
+  const toggleClient = useMutation({
+    mutationFn: async (p: { user_id: string; on: boolean }) => {
+      const res = p.on
+        ? await supabase.from("wedding_clients").insert({ wedding_id: wedding.id, user_id: p.user_id })
+        : await supabase.from("wedding_clients").delete().eq("wedding_id", wedding.id).eq("user_id", p.user_id);
+      if (res.error) throw new Error(res.error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["weddings", wedding.id, "clients"] }),
+    onError: fail,
+  });
+  const saveNotes = useMutation({
+    mutationFn: async (text: string) => {
+      const { error } = await supabase.from("wedding_notes").upsert({ wedding_id: wedding.id, notes: text, updated_at: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      toast.success("Notas guardadas.");
+      void qc.invalidateQueries({ queryKey: ["weddings", wedding.id, "notes"] });
+    },
+    onError: fail,
+  });
+
+  return (
+    <div className="grid content-start gap-6">
+      <section className="rounded-xl border bg-card p-5 shadow-soft">
+        <h2 className="mb-4 text-2xl">Datos de la boda</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nombre" className="sm:col-span-2">
+            <Input aria-label="Nombre de la boda" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field label="Fecha">
+            <Input aria-label="Fecha de la boda" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+          </Field>
+          <Field label="Invitados">
+            <Input aria-label="Invitados" type="number" min={0} value={form.guests} onChange={(e) => setForm({ ...form, guests: e.target.value })} />
+          </Field>
+          <Field label="Estado">
+            <SimpleSelect label="Estado de la boda" value={form.status} onChange={(status) => setForm({ ...form, status })} options={WEDDING_STATUSES} />
+          </Field>
+          <Field label="Wedding planner">
+            <SimpleSelect label="Wedding planner" value={form.planner} onChange={(planner) => setForm({ ...form, planner })} options={[{ value: "none", label: "Sin planner" }, ...planners.map((p) => ({ value: p.id, label: p.full_name }))]} />
+          </Field>
+        </div>
+        <div className="mt-4 flex justify-end">
+          <Button disabled={!form.name.trim() || !form.date || save.isPending} onClick={() => save.mutate()}>
+            Guardar cambios
+          </Button>
+        </div>
+      </section>
+
+      <section className="rounded-xl border bg-card p-5 shadow-soft">
+        <h2 className="mb-3 text-2xl">Novios con acceso</h2>
+        {couples.length === 0 && <p className="text-sm text-muted-foreground">Crea primero una cuenta de novios en Usuarios.</p>}
+        <ul className="grid gap-2.5">
+          {couples.map((c) => {
+            const on = clients.some((x) => x.user_id === c.id);
+            return (
+              <li key={c.id}>
+                <label className="flex items-center gap-3 text-sm">
+                  <Checkbox checked={on} onCheckedChange={(v) => toggleClient.mutate({ user_id: c.id, on: v === true })} />
+                  <span>
+                    {c.full_name} <span className="text-muted-foreground">· {c.email}</span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="rounded-xl border bg-card p-5 shadow-soft">
+        <h2 className="mb-1 text-2xl">Notas internas</h2>
+        <p className="mb-3 text-xs text-muted-foreground">Solo visibles para el equipo de Momento280.</p>
+        <NotesEditor key={notes?.notes ?? "empty"} initial={notes?.notes ?? ""} onSave={(t) => saveNotes.mutate(t)} />
+      </section>
+    </div>
+  );
+}
+
+function NotesEditor({ initial, onSave }: { initial: string; onSave: (t: string) => void }) {
+  const [text, setText] = useState(initial);
+  return (
+    <div className="grid gap-3">
+      <Textarea aria-label="Notas internas" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="flex justify-end">
+        <Button variant="outline" disabled={text === initial} onClick={() => onSave(text)}>
+          Guardar notas
+        </Button>
+      </div>
+    </div>
+  );
+}
