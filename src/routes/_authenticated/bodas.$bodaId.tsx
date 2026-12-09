@@ -11,6 +11,7 @@ import { daysUntil, formatDate } from "@/lib/rules";
 import { Field, Pill, SimpleSelect } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { BudgetTab } from "@/components/wedding/budget-tab";
+import { CostsTab } from "@/components/wedding/costs-tab";
 import { DesignsSection } from "@/components/wedding/designs-section";
 import { Moodboard } from "@/components/wedding/moodboard";
 import { SeatingSection } from "@/components/wedding/seating-section";
@@ -47,6 +48,7 @@ function WeddingPage() {
   const tabs = [
     { value: "resumen", label: "Resumen" },
     { value: "presupuesto", label: "Presupuesto" },
+    ...(isAdmin ? [{ value: "costes", label: "Costes" }] : []),
     { value: "disenos", label: "Diseños" },
     { value: "seating", label: "Seating" },
     ...(isAdmin ? [{ value: "proveedores", label: "Proveedores" }] : []),
@@ -95,6 +97,11 @@ function WeddingPage() {
         <TabsContent value="presupuesto" className="mt-6">
           <BudgetTab weddingId={wedding.id} canEdit={isAdmin} />
         </TabsContent>
+        {isAdmin && (
+          <TabsContent value="costes" className="mt-6">
+            <CostsTab weddingId={wedding.id} />
+          </TabsContent>
+        )}
         <TabsContent value="disenos" className="mt-6">
           <DesignsSection weddingId={wedding.id} role={me.role} />
         </TabsContent>

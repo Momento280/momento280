@@ -1,11 +1,12 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { usersQuery, weddingsQuery } from "@/lib/queries";
+import { marginsQuery, usersQuery, weddingsQuery } from "@/lib/queries";
+import { marginsByGroup } from "@/lib/rules";
 import { WEDDING_STATUSES } from "@/lib/labels";
 import { Field, PageHeader, SimpleSelect } from "@/components/bits";
 import { Kanban } from "@/components/kanban";
@@ -41,6 +42,8 @@ function WeddingsPage() {
   const go = useNavigate();
   const qc = useQueryClient();
   const planners = users.filter((u) => u.role === "planner");
+  const { data: marginData } = useQuery(marginsQuery);
+  const margins = marginData ? marginsByGroup(marginData.items, marginData.costs, (i) => i.wedding_id) : undefined;
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ name: "", date: "", guests: "", planner: "none" });
 
@@ -125,7 +128,7 @@ function WeddingsPage() {
           const w = weddings.find((x) => x.id === id);
           if (w && w.status !== status) move.mutate({ id, status });
         }}
-        renderCard={(w) => <WeddingCard wedding={w} plannerName={planners.find((p) => p.id === w.planner_id)?.full_name} />}
+        renderCard={(w) => <WeddingCard wedding={w} plannerName={planners.find((p) => p.id === w.planner_id)?.full_name} margin={margins ? (margins.get(w.id) ?? null) : undefined} />}
       />
 
       <Dialog open={creating} onOpenChange={setCreating}>

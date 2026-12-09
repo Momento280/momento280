@@ -79,6 +79,20 @@ export const SUPPLIER_STATUSES: Option[] = [
   { value: "recibido", label: "Recibido" },
 ];
 
+export const COST_TYPES: Option[] = [
+  { value: "proveedor", label: "Proveedor" },
+  { value: "horas", label: "Horas Momento280" },
+  { value: "material", label: "Material propio" },
+];
+
+export const UNIT_LABELS: Option[] = [
+  { value: "horas", label: "Horas" },
+  { value: "unidades", label: "Unidades" },
+  { value: "metros", label: "Metros" },
+  { value: "planchas", label: "Planchas" },
+  { value: "m2", label: "m²" },
+];
+
 export const ROLE_LABELS: Record<string, string> = {
   admin: "Equipo Momento280",
   planner: "Wedding planner",

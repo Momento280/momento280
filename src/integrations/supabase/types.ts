@@ -14,6 +14,64 @@ export type Database = {
   }
   public: {
     Tables: {
+      budget_item_costs: {
+        Row: {
+          budget_item_id: string
+          cost_type: string
+          created_at: string
+          description: string
+          id: string
+          notes: string | null
+          quantity: number
+          supplier_id: string | null
+          unit_label: string | null
+          unit_price: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          budget_item_id: string
+          cost_type: string
+          created_at?: string
+          description: string
+          id?: string
+          notes?: string | null
+          quantity?: number
+          supplier_id?: string | null
+          unit_label?: string | null
+          unit_price?: number
+          updated_at?: string
+        }
+        Update: {
+          budget_item_id?: string
+          cost_type?: string
+          created_at?: string
+          description?: string
+          id?: string
+          notes?: string | null
+          quantity?: number
+          supplier_id?: string | null
+          unit_label?: string | null
+          unit_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_item_costs_budget_item_id_fkey"
+            columns: ["budget_item_id"]
+            isOneToOne: false
+            referencedRelation: "budget_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "budget_item_costs_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       budget_items: {
         Row: {
           created_at: string

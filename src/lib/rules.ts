@@ -92,3 +92,70 @@ export function madridHour(now: Date = new Date()): number {
   const text = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hourCycle: "h23" }).format(now);
   return Number(text);
 }
+
+/** Momento280's hourly rate in €, used to pre-fill costs of type "horas". */
+export const HOUR_RATE = 60;
+
+export function itemCostTotal(costs: { quantity: number; unit_price: number }[]): number {
+  const cents = costs.reduce((sum, c) => sum + Math.round(c.quantity * c.unit_price * 100), 0);
+  return cents / 100;
+}
+
+export function marginEur(pvp: number, cost: number): number {
+  return pvp - cost;
+}
+
+export function marginPct(pvp: number, cost: number): number {
+  if (pvp === 0) return 0;
+  return ((pvp - cost) / pvp) * 100;
+}
+
+/** Green above 30 %, yellow from 20 % to 30 %, red below 20 %. */
+export function marginTone(pct: number): "green" | "yellow" | "red" {
+  if (pct > 30) return "green";
+  if (pct >= 20) return "yellow";
+  return "red";
+}
+
+export function formatPct(pct: number): string {
+  return `${pct.toFixed(1).replace(".", ",")} %`;
+}
+
+export type Margin = { pvp: number; cost: number; margin: number; pct: number };
+
+export function marginOf(pvp: number, cost: number): Margin {
+  return { pvp, cost, margin: marginEur(pvp, cost), pct: marginPct(pvp, cost) };
+}
+
+type MarginItem = { id: string; quantity: number; unit_price: number };
+type MarginCost = { budget_item_id: string; quantity: number; unit_price: number };
+
+/**
+ * Margin of each group of budget lines (a wedding, a product type…).
+ * A group with no costs recorded is left out: its margin is unknown, not 100 %.
+ */
+export function marginsByGroup<T extends MarginItem>(
+  items: T[],
+  costs: MarginCost[],
+  groupOf: (item: T) => string,
+  opts: { onlyItemsWithCosts?: boolean } = {},
+): Map<string, Margin> {
+  const costsByItem = new Map<string, MarginCost[]>();
+  for (const c of costs) costsByItem.set(c.budget_item_id, [...(costsByItem.get(c.budget_item_id) ?? []), c]);
+  const groups = new Map<string, { items: T[]; costs: MarginCost[] }>();
+  for (const item of items) {
+    const itemCosts = costsByItem.get(item.id) ?? [];
+    if (opts.onlyItemsWithCosts && itemCosts.length === 0) continue;
+    const key = groupOf(item);
+    const g = groups.get(key) ?? { items: [], costs: [] };
+    g.items.push(item);
+    g.costs.push(...itemCosts);
+    groups.set(key, g);
+  }
+  const result = new Map<string, Margin>();
+  for (const [key, g] of groups) {
+    if (g.costs.length === 0) continue;
+    result.set(key, marginOf(budgetTotal(g.items), itemCostTotal(g.costs)));
+  }
+  return result;
+}

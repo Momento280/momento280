@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { budgetTotal, daysWithoutActivity, followupEmailDue, isStaleLead, madridHour, renderTemplate } from "@/lib/rules";
+import {
+  HOUR_RATE,
+  budgetTotal,
+  daysWithoutActivity,
+  followupEmailDue,
+  isStaleLead,
+  itemCostTotal,
+  madridHour,
+  marginEur,
+  marginPct,
+  marginTone,
+  marginsByGroup,
+  renderTemplate,
+} from "@/lib/rules";
 
 const now = new Date("2026-12-09T12:00:00Z");
 const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
@@ -76,5 +89,46 @@ describe("automatic lead emails", () => {
     expect(madridHour(new Date("2026-12-09T08:00:30Z"))).toBe(9);
     expect(madridHour(new Date("2026-07-01T07:00:30Z"))).toBe(9);
     expect(madridHour(new Date("2026-07-01T08:00:30Z"))).toBe(10);
+  });
+});
+
+describe("costs and margins", () => {
+  it("charges Momento280 hours at 60 € per hour", () => {
+    expect(HOUR_RATE).toBe(60);
+    expect(itemCostTotal([{ quantity: 2.5, unit_price: HOUR_RATE }])).toBe(150);
+  });
+
+  it("sums quantity times unit price for every cost", () => {
+    expect(itemCostTotal([{ quantity: 2, unit_price: 60 }, { quantity: 3, unit_price: 12.5 }])).toBe(157.5);
+    expect(itemCostTotal([])).toBe(0);
+  });
+
+  it("computes the margin in € and in % of the client price", () => {
+    expect(marginEur(400, 250)).toBe(150);
+    expect(marginPct(400, 250)).toBe(37.5);
+    expect(marginPct(0, 50)).toBe(0);
+  });
+
+  it("is green above 30 %, yellow from 20 % to 30 % and red below 20 %", () => {
+    expect(marginTone(30.1)).toBe("green");
+    expect(marginTone(30)).toBe("yellow");
+    expect(marginTone(20)).toBe("yellow");
+    expect(marginTone(19.9)).toBe("red");
+    expect(marginTone(-5)).toBe("red");
+  });
+
+  it("gives each wedding its margin and leaves out weddings without costs", () => {
+    const items = [
+      { id: "a", wedding_id: "w1", quantity: 1, unit_price: 300 },
+      { id: "b", wedding_id: "w1", quantity: 2, unit_price: 50 },
+      { id: "c", wedding_id: "w2", quantity: 1, unit_price: 200 },
+    ];
+    const costs = [
+      { budget_item_id: "a", quantity: 2, unit_price: 60 },
+      { budget_item_id: "a", quantity: 1, unit_price: 80 },
+    ];
+    const byWedding = marginsByGroup(items, costs, (i) => i.wedding_id);
+    expect(byWedding.get("w1")).toEqual({ pvp: 400, cost: 200, margin: 200, pct: 50 });
+    expect(byWedding.has("w2")).toBe(false);
   });
 });

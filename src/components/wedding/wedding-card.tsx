@@ -1,9 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarHeart, Users } from "lucide-react";
 import type { Wedding } from "@/lib/queries";
-import { daysUntil, formatShortDate } from "@/lib/rules";
+import { daysUntil, formatShortDate, type Margin } from "@/lib/rules";
+import { MarginPill } from "@/components/wedding/margin-pill";
 
-export function WeddingCard({ wedding, plannerName }: { wedding: Wedding; plannerName?: string | undefined }) {
+export function WeddingCard({
+  wedding,
+  plannerName,
+  margin,
+}: {
+  wedding: Wedding;
+  plannerName?: string | undefined;
+  /** Team only: the wedding's margin, or null when no costs are recorded. Leave out to hide it. */
+  margin?: Margin | null | undefined;
+}) {
   const left = daysUntil(wedding.wedding_date);
   return (
     <Link
@@ -23,6 +33,11 @@ export function WeddingCard({ wedding, plannerName }: { wedding: Wedding; planne
         {plannerName ? `${plannerName} · ` : ""}
         {left >= 0 ? `Faltan ${left} días` : "Celebrada"}
       </p>
+      {margin !== undefined && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+          Margen <MarginPill margin={margin} />
+        </p>
+      )}
     </Link>
   );
 }

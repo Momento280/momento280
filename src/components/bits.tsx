@@ -53,6 +53,7 @@ const TONES = {
   neutral: "bg-secondary text-secondary-foreground",
   gold: "bg-gold-soft text-gold-foreground",
   green: "bg-success-soft text-foreground",
+  yellow: "bg-warning-soft text-foreground",
   red: "bg-destructive/10 text-destructive",
   dark: "bg-primary text-primary-foreground",
 } as const;

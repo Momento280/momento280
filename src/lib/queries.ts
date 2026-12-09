@@ -106,6 +106,34 @@ export const budgetQuery = (id: string) =>
     },
   });
 
+/** Internal costs of every budget line of a wedding, with the supplier's name. Team only. */
+export const budgetItemCostsQuery = (weddingId: string) =>
+  queryOptions({
+    queryKey: ["weddings", weddingId, "costs"],
+    queryFn: async () =>
+      must(
+        await supabase
+          .from("budget_item_costs")
+          .select("*, supplier:suppliers(name), item:budget_items!inner(wedding_id)")
+          .eq("item.wedding_id", weddingId)
+          .order("created_at"),
+      ),
+  });
+
+/** Everything needed to work out margins across all weddings. Team only. */
+export const marginsQuery = queryOptions({
+  queryKey: ["weddings", "margins"],
+  staleTime: 0,
+  queryFn: async () => {
+    const [items, costs, products] = await Promise.all([
+      supabase.from("budget_items").select("id, wedding_id, product_id, quantity, unit_price"),
+      supabase.from("budget_item_costs").select("budget_item_id, quantity, unit_price"),
+      supabase.from("products").select("id, category"),
+    ]);
+    return { items: must(items), costs: must(costs), products: must(products) };
+  },
+});
+
 export const designsQuery = (id: string) =>
   queryOptions({
     queryKey: ["weddings", id, "designs"],

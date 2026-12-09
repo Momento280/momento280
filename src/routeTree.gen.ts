@@ -20,6 +20,7 @@ import { Route as AuthenticatedMisBodasRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedAdminCatalogoRouteImport } from './routes/_authenticated/_admin/catalogo'
 import { Route as AuthenticatedAdminPlantillasRouteImport } from './routes/_authenticated/_admin/plantillas'
 import { Route as AuthenticatedAdminProveedoresRouteImport } from './routes/_authenticated/_admin/proveedores'
+import { Route as AuthenticatedAdminRentabilidadRouteImport } from './routes/_authenticated/_admin/rentabilidad'
 import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/_admin/usuarios'
 import { Route as AuthenticatedBodasBodaIdRouteImport } from './routes/_authenticated/bodas.$bodaId'
 import { Route as AuthenticatedAdminBodasIndexRouteImport } from './routes/_authenticated/_admin/bodas.index'
@@ -84,6 +85,12 @@ const AuthenticatedAdminProveedoresRoute =
     path: '/proveedores',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminRentabilidadRoute =
+  AuthenticatedAdminRentabilidadRouteImport.update({
+    id: '/rentabilidad',
+    path: '/rentabilidad',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminUsuariosRoute =
   AuthenticatedAdminUsuariosRouteImport.update({
     id: '/usuarios',
@@ -137,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
   '/proveedores': typeof AuthenticatedAdminProveedoresRoute
+  '/rentabilidad': typeof AuthenticatedAdminRentabilidadRoute
   '/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
@@ -155,6 +163,7 @@ export interface FileRoutesByTo {
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
   '/proveedores': typeof AuthenticatedAdminProveedoresRoute
+  '/rentabilidad': typeof AuthenticatedAdminRentabilidadRoute
   '/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
@@ -176,6 +185,7 @@ export interface FileRoutesById {
   '/_authenticated/_admin/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/_authenticated/_admin/plantillas': typeof AuthenticatedAdminPlantillasRoute
   '/_authenticated/_admin/proveedores': typeof AuthenticatedAdminProveedoresRoute
+  '/_authenticated/_admin/rentabilidad': typeof AuthenticatedAdminRentabilidadRoute
   '/_authenticated/_admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/_authenticated/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/_authenticated/_admin/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
@@ -196,6 +206,7 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/plantillas'
     | '/proveedores'
+    | '/rentabilidad'
     | '/usuarios'
     | '/bodas/$bodaId'
     | '/leads/$leadId'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/catalogo'
     | '/plantillas'
     | '/proveedores'
+    | '/rentabilidad'
     | '/usuarios'
     | '/bodas/$bodaId'
     | '/leads/$leadId'
@@ -234,6 +246,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_admin/catalogo'
     | '/_authenticated/_admin/plantillas'
     | '/_authenticated/_admin/proveedores'
+    | '/_authenticated/_admin/rentabilidad'
     | '/_authenticated/_admin/usuarios'
     | '/_authenticated/bodas/$bodaId'
     | '/_authenticated/_admin/leads/$leadId'
@@ -331,6 +344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminProveedoresRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/_admin/rentabilidad': {
+      id: '/_authenticated/_admin/rentabilidad'
+      path: '/rentabilidad'
+      fullPath: '/rentabilidad'
+      preLoaderRoute: typeof AuthenticatedAdminRentabilidadRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/_admin/usuarios': {
       id: '/_authenticated/_admin/usuarios'
       path: '/usuarios'
@@ -387,6 +407,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminCatalogoRoute: typeof AuthenticatedAdminCatalogoRoute
   AuthenticatedAdminPlantillasRoute: typeof AuthenticatedAdminPlantillasRoute
   AuthenticatedAdminProveedoresRoute: typeof AuthenticatedAdminProveedoresRoute
+  AuthenticatedAdminRentabilidadRoute: typeof AuthenticatedAdminRentabilidadRoute
   AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
   AuthenticatedAdminLeadsLeadIdRoute: typeof AuthenticatedAdminLeadsLeadIdRoute
   AuthenticatedAdminBodasIndexRoute: typeof AuthenticatedAdminBodasIndexRoute
@@ -398,6 +419,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminCatalogoRoute: AuthenticatedAdminCatalogoRoute,
     AuthenticatedAdminPlantillasRoute: AuthenticatedAdminPlantillasRoute,
     AuthenticatedAdminProveedoresRoute: AuthenticatedAdminProveedoresRoute,
+    AuthenticatedAdminRentabilidadRoute: AuthenticatedAdminRentabilidadRoute,
     AuthenticatedAdminUsuariosRoute: AuthenticatedAdminUsuariosRoute,
     AuthenticatedAdminLeadsLeadIdRoute: AuthenticatedAdminLeadsLeadIdRoute,
     AuthenticatedAdminBodasIndexRoute: AuthenticatedAdminBodasIndexRoute,
