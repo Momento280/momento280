@@ -14,6 +14,103 @@ export type Database = {
   }
   public: {
     Tables: {
+      allergens: {
+        Row: {
+          created_at: string
+          icon: string | null
+          id: string
+          name: string
+          wedding_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          icon?: string | null
+          id?: string
+          name: string
+          wedding_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          icon?: string | null
+          id?: string
+          name?: string
+          wedding_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "allergens_wedding_id_fkey"
+            columns: ["wedding_id"]
+            isOneToOne: false
+            referencedRelation: "weddings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      appointments: {
+        Row: {
+          appointment_type: string
+          attendees: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_at: string
+          id: string
+          location: string | null
+          reminder_sent: boolean
+          start_at: string
+          title: string
+          updated_at: string
+          wedding_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_type?: string
+          attendees?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_at: string
+          id?: string
+          location?: string | null
+          reminder_sent?: boolean
+          start_at: string
+          title: string
+          updated_at?: string
+          wedding_id?: string | null
+        }
+        Update: {
+          appointment_type?: string
+          attendees?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_at?: string
+          id?: string
+          location?: string | null
+          reminder_sent?: boolean
+          start_at?: string
+          title?: string
+          updated_at?: string
+          wedding_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_wedding_id_fkey"
+            columns: ["wedding_id"]
+            isOneToOne: false
+            referencedRelation: "weddings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       budget_item_costs: {
         Row: {
           budget_item_id: string
@@ -211,6 +308,8 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          file_path: string | null
+          file_type: string
           id: string
           image_path: string | null
           name: string
@@ -222,6 +321,8 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          file_path?: string | null
+          file_type?: string
           id?: string
           image_path?: string | null
           name: string
@@ -232,6 +333,8 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          file_path?: string | null
+          file_type?: string
           id?: string
           image_path?: string | null
           name?: string
@@ -286,37 +389,50 @@ export type Database = {
       }
       guests: {
         Row: {
+          allergen_ids: string[]
           allergies: string | null
           created_at: string
           full_name: string
           id: string
           menu: string
+          menu_id: string | null
           notes: string | null
           table_id: string | null
           wedding_id: string
         }
         ComputedFields: never
         Insert: {
+          allergen_ids?: string[]
           allergies?: string | null
           created_at?: string
           full_name: string
           id?: string
           menu?: string
+          menu_id?: string | null
           notes?: string | null
           table_id?: string | null
           wedding_id: string
         }
         Update: {
+          allergen_ids?: string[]
           allergies?: string | null
           created_at?: string
           full_name?: string
           id?: string
           menu?: string
+          menu_id?: string | null
           notes?: string | null
           table_id?: string | null
           wedding_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "guests_menu_id_fkey"
+            columns: ["menu_id"]
+            isOneToOne: false
+            referencedRelation: "wedding_menus"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "guests_table_id_fkey"
             columns: ["table_id"]
@@ -531,6 +647,7 @@ export type Database = {
           body: string | null
           created_at: string
           dedupe_key: string | null
+          emailed_at: string | null
           entity: string | null
           entity_id: string | null
           id: string
@@ -544,6 +661,7 @@ export type Database = {
           body?: string | null
           created_at?: string
           dedupe_key?: string | null
+          emailed_at?: string | null
           entity?: string | null
           entity_id?: string | null
           id?: string
@@ -556,6 +674,7 @@ export type Database = {
           body?: string | null
           created_at?: string
           dedupe_key?: string | null
+          emailed_at?: string | null
           entity?: string | null
           entity_id?: string | null
           id?: string
@@ -774,6 +893,42 @@ export type Database = {
           },
         ]
       }
+      wedding_menus: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          position: number
+          wedding_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          position?: number
+          wedding_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          position?: number
+          wedding_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wedding_menus_wedding_id_fkey"
+            columns: ["wedding_id"]
+            isOneToOne: false
+            referencedRelation: "weddings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wedding_notes: {
         Row: {
           notes: string
@@ -898,8 +1053,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      budget_visible: { Args: { _wedding_id: string }; Returns: boolean }
       can_access_media: { Args: { _name: string }; Returns: boolean }
       can_access_wedding: { Args: { _wedding_id: string }; Returns: boolean }
+      can_edit_seating: { Args: { _wedding_id: string }; Returns: boolean }
       generate_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -910,6 +1067,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      import_guests: {
+        Args: { _rows: Json; _wedding_id: string }
+        Returns: number
       }
       is_wedding_staff: { Args: { _wedding_id: string }; Returns: boolean }
       log_seating: {
@@ -939,6 +1100,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      notify_wedding_people: {
+        Args: {
+          _body: string
+          _dedupe?: string
+          _title: string
+          _type: string
+          _wedding: string
+        }
+        Returns: undefined
+      }
+      seating_locked: { Args: { _wedding_id: string }; Returns: boolean }
       set_design_status: {
         Args: { _design_id: string; _status: string }
         Returns: undefined
