@@ -25,6 +25,7 @@ import { Route as AuthenticatedBodasBodaIdRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminBodasIndexRouteImport } from './routes/_authenticated/_admin/bodas.index'
 import { Route as AuthenticatedAdminLeadsIndexRouteImport } from './routes/_authenticated/_admin/leads.index'
 import { Route as AuthenticatedAdminLeadsLeadIdRouteImport } from './routes/_authenticated/_admin/leads.$leadId'
+import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -112,6 +113,12 @@ const AuthenticatedAdminLeadsLeadIdRoute =
     path: '/leads/$leadId',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const LovableEmailTransactionalPreviewRoute =
+  LovableEmailTransactionalPreviewRouteImport.update({
+    id: '/lovable/email/transactional/preview',
+    path: '/lovable/email/transactional/preview',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/bodas/': typeof AuthenticatedAdminBodasIndexRoute
   '/leads/': typeof AuthenticatedAdminLeadsIndexRoute
 }
@@ -142,6 +150,7 @@ export interface FileRoutesByTo {
   '/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/bodas': typeof AuthenticatedAdminBodasIndexRoute
   '/leads': typeof AuthenticatedAdminLeadsIndexRoute
 }
@@ -161,6 +170,7 @@ export interface FileRoutesById {
   '/_authenticated/_admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/_authenticated/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/_authenticated/_admin/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/_admin/bodas/': typeof AuthenticatedAdminBodasIndexRoute
   '/_authenticated/_admin/leads/': typeof AuthenticatedAdminLeadsIndexRoute
 }
@@ -179,6 +189,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/bodas/$bodaId'
     | '/leads/$leadId'
+    | '/lovable/email/transactional/preview'
     | '/bodas/'
     | '/leads/'
   fileRoutesByTo: FileRoutesByTo
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/bodas/$bodaId'
     | '/leads/$leadId'
+    | '/lovable/email/transactional/preview'
     | '/bodas'
     | '/leads'
   id:
@@ -213,6 +225,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_admin/usuarios'
     | '/_authenticated/bodas/$bodaId'
     | '/_authenticated/_admin/leads/$leadId'
+    | '/lovable/email/transactional/preview'
     | '/_authenticated/_admin/bodas/'
     | '/_authenticated/_admin/leads/'
   fileRoutesById: FileRoutesById
@@ -222,6 +235,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -338,6 +352,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminLeadsLeadIdRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/lovable/email/transactional/preview': {
+      id: '/lovable/email/transactional/preview'
+      path: '/lovable/email/transactional/preview'
+      fullPath: '/lovable/email/transactional/preview'
+      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -391,6 +412,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
