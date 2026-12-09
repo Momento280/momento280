@@ -2,11 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { sendLeadEmail } from "@/lib/lead-emails.server";
+import { sendAppointmentReminders, sendPendingNotificationEmails } from "@/lib/notification-emails.server";
 import { followupEmailDue, madridHour } from "@/lib/rules";
 
 const bodySchema = z.object({ kind: z.literal("daily"), force: z.boolean().optional() });
 
-// Daily reminders: team notifications plus the automatic follow-up emails to leads.
+// Daily reminders: team notifications, follow-up emails to leads, appointment reminders and pending notification emails.
 // The schedule fires at 7:00 and 8:00 UTC; only the run that lands on 9:00 in Spain does the work.
 export const Route = createFileRoute("/api/public/jobs/lead-reminders")({
   server: {
@@ -22,6 +23,10 @@ export const Route = createFileRoute("/api/public/jobs/lead-reminders")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const reminders = await supabaseAdmin.rpc("generate_reminders");
         if (reminders.error) console.error("generate_reminders failed", reminders.error.message);
+
+        // Tomorrow's appointments and the notices the reminders above just created (seating lock…).
+        const appointments = await sendAppointmentReminders(supabaseAdmin);
+        const notices = await sendPendingNotificationEmails(supabaseAdmin);
 
         const leads = await supabaseAdmin
           .from("leads")
@@ -50,7 +55,7 @@ export const Route = createFileRoute("/api/public/jobs/lead-reminders")({
           // Nothing will go out until the sender domain is verified: stop instead of failing once per lead.
           if (outcome === "dominio_pendiente") break;
         }
-        return Response.json({ success: true, sent, notSent });
+        return Response.json({ success: true, sent, notSent, appointments: appointments.sent, notices: notices.sent });
       },
     },
   },

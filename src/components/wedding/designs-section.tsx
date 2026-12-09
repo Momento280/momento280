@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, MessageSquare, PenLine, Plus, Trash2 } from "lucide-react";
+import { Check, Download, FileText, MessageSquare, PenLine, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,7 +7,9 @@ import type { Tables } from "@/integrations/supabase/types";
 import { designsQuery, type Role } from "@/lib/queries";
 import { DESIGN_STATUSES, ROLE_LABELS, labelOf } from "@/lib/labels";
 import { formatDateTime } from "@/lib/rules";
-import { removeImages, uploadImage } from "@/lib/media";
+import { downloadMedia, removeImages, uploadImage, useSignedUrls } from "@/lib/media";
+import { emailNotificationsSoon } from "@/lib/notify-emails";
+import { PdfViewer } from "@/components/pdf-viewer";
 import { EmptyState, Field, FileButton, MediaImage, Pill, SimpleSelect } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,7 +31,10 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
   const [openId, setOpenId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const isAdmin = role === "admin";
-  const refresh = () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "designs"] });
+  const refresh = () => {
+    emailNotificationsSoon();
+    return qc.invalidateQueries({ queryKey: ["weddings", weddingId, "designs"] });
+  };
 
   if (!data) return <p className="text-sm text-muted-foreground">Cargando diseños…</p>;
   const { designs, comments } = data;
@@ -57,7 +62,14 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
                 onClick={() => setOpenId(d.id)}
                 className="group overflow-hidden rounded-xl border bg-card text-left shadow-soft transition-colors hover:border-gold"
               >
-                <MediaImage path={d.image_path} alt={`${d.name} versión ${d.version}`} className="aspect-[4/3] w-full" />
+                {d.file_type === "pdf" ? (
+                  <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-secondary text-muted-foreground">
+                    <FileText className="size-10" />
+                    <span className="text-xs tracking-widest uppercase">PDF</span>
+                  </div>
+                ) : (
+                  <MediaImage path={d.file_path} alt={`${d.name} versión ${d.version}`} className="aspect-[4/3] w-full" />
+                )}
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-4">
                   <div className="min-w-0">
                     <p className="truncate font-display text-xl">
@@ -104,6 +116,14 @@ function DesignDialog({
 }) {
   const [text, setText] = useState("");
   const isAdmin = role === "admin";
+  const isPdf = design.file_type === "pdf";
+  const { data: urls } = useSignedUrls(isPdf && design.file_path ? [design.file_path] : []);
+  const pdfUrl = design.file_path ? urls?.[design.file_path] : undefined;
+  const download = () => {
+    if (!design.file_path) return;
+    const ext = design.file_path.split(".").pop() ?? (isPdf ? "pdf" : "jpg");
+    downloadMedia(design.file_path, `${design.name} v${design.version}.${ext}`).catch(() => toast.error("No se ha podido descargar el archivo."));
+  };
 
   const act = useMutation({
     mutationFn: async (p: { comment?: string; status?: string }) => {
@@ -132,7 +152,7 @@ function DesignDialog({
     mutationFn: async () => {
       const { error } = await supabase.from("designs").delete().eq("id", design.id);
       if (error) throw new Error(error.message);
-      if (design.image_path) await removeImages([design.image_path]);
+      if (design.file_path) await removeImages([design.file_path]);
     },
     onSuccess: () => {
       onChanged();
@@ -150,7 +170,18 @@ function DesignDialog({
           <DialogDescription>Subido el {formatDateTime(design.created_at)}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <MediaImage path={design.image_path} alt={`${design.name} versión ${design.version}`} className="max-h-[60vh] w-full rounded-lg object-contain bg-secondary" />
+          <div className="grid min-w-0 content-start gap-3">
+            {isPdf ? (
+              pdfUrl ? <PdfViewer url={pdfUrl} /> : <p className="rounded-lg bg-secondary p-10 text-center text-sm text-muted-foreground">Abriendo PDF…</p>
+            ) : (
+              <MediaImage path={design.file_path} alt={`${design.name} versión ${design.version}`} className="max-h-[60vh] w-full rounded-lg object-contain bg-secondary" />
+            )}
+            {design.file_path && (
+              <Button variant="outline" className="justify-self-start" onClick={download}>
+                <Download /> Descargar {isPdf ? "PDF" : "imagen"}
+              </Button>
+            )}
+          </div>
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
               {isAdmin ? (
@@ -211,8 +242,9 @@ function UploadDialog({ weddingId, names, open, onOpenChange, onDone }: { weddin
   const save = useMutation({
     mutationFn: async () => {
       if (!file) return;
-      const image_path = await uploadImage(`weddings/${weddingId}/designs`, file);
-      const { error } = await supabase.from("designs").insert({ wedding_id: weddingId, name: name.trim(), image_path });
+      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+      const file_path = await uploadImage(`weddings/${weddingId}/designs`, file);
+      const { error } = await supabase.from("designs").insert({ wedding_id: weddingId, name: name.trim(), file_path, file_type: isPdf ? "pdf" : "image" });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
@@ -240,7 +272,7 @@ function UploadDialog({ weddingId, names, open, onOpenChange, onDone }: { weddin
           </datalist>
         </Field>
         <div className="flex items-center gap-3">
-          <FileButton label="Elegir imagen" onFiles={(f) => setFile(f[0] ?? null)} />
+          <FileButton label="Elegir imagen o PDF" accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf" onFiles={(f) => setFile(f[0] ?? null)} />
           {file && <span className="truncate text-sm text-muted-foreground">{file.name}</span>}
         </div>
         <DialogFooter>

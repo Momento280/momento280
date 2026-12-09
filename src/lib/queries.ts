@@ -150,12 +150,14 @@ export const seatingQuery = (id: string) =>
   queryOptions({
     queryKey: ["weddings", id, "seating"],
     queryFn: async () => {
-      const [tables, guests, changes] = await Promise.all([
+      const [tables, guests, changes, menus, allergens] = await Promise.all([
         supabase.from("seating_tables").select("*").eq("wedding_id", id).order("position"),
         supabase.from("guests").select("*").eq("wedding_id", id).order("created_at"),
         supabase.from("seating_changes").select("*").eq("wedding_id", id).order("created_at", { ascending: false }).limit(50),
+        supabase.from("wedding_menus").select("*").eq("wedding_id", id).order("position").order("created_at"),
+        supabase.from("allergens").select("*").or(`wedding_id.is.null,wedding_id.eq.${id}`).order("created_at"),
       ]);
-      return { tables: must(tables), guests: must(guests), changes: must(changes) };
+      return { tables: must(tables), guests: must(guests), changes: must(changes), menus: must(menus), allergens: must(allergens) };
     },
   });
 
@@ -195,7 +197,34 @@ export const leadEmailsQuery = (leadId: string) =>
 
 export const notificationsQuery = queryOptions({
   queryKey: ["notifications"],
-  refetchInterval: 60_000,
+  refetchInterval: 5 * 60_000,
   queryFn: async () =>
     must(await supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(40)),
+});
+
+/** All appointments, for the team's calendar. */
+export const appointmentsQuery = queryOptions({
+  queryKey: ["appointments"],
+  queryFn: async () => must(await supabase.from("appointments").select("*").order("start_at")),
+});
+
+/** Upcoming appointments linked to one wedding, visible to everyone with access to it. */
+export const weddingAppointmentsQuery = (weddingId: string) =>
+  queryOptions({
+    queryKey: ["appointments", "wedding", weddingId],
+    queryFn: async () =>
+      must(
+        await supabase
+          .from("appointments")
+          .select("id, title, appointment_type, start_at, end_at, location")
+          .eq("wedding_id", weddingId)
+          .gte("end_at", new Date().toISOString())
+          .order("start_at")
+          .limit(5),
+      ),
+  });
+
+export const allWeddingClientsQuery = queryOptions({
+  queryKey: ["weddings", "all-clients"],
+  queryFn: async () => must(await supabase.from("wedding_clients").select("wedding_id, user_id")),
 });

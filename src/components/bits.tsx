@@ -85,12 +85,14 @@ export function FileButton({
   multiple,
   disabled,
   variant = "outline",
+  accept = "image/*",
 }: {
   label: string;
   onFiles: (files: File[]) => void;
   multiple?: boolean;
   disabled?: boolean;
   variant?: "outline" | "default" | "gold";
+  accept?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
@@ -98,7 +100,7 @@ export function FileButton({
       <input
         ref={ref}
         type="file"
-        accept="image/*"
+        accept={accept}
         multiple={multiple ?? false}
         className="hidden"
         onChange={(e) => {

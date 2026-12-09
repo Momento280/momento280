@@ -39,3 +39,10 @@ export async function removeImages(paths: string[]): Promise<void> {
   if (paths.length === 0) return;
   await supabase.storage.from(BUCKET).remove(paths);
 }
+
+/** Starts the download of a private file under a friendly name. */
+export async function downloadMedia(path: string, filename: string): Promise<void> {
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60, { download: filename });
+  if (error || !data) throw new Error(error?.message ?? "No se ha podido descargar");
+  window.location.assign(data.signedUrl);
+}

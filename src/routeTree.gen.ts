@@ -17,6 +17,7 @@ import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedInicioRouteImport } from './routes/_authenticated/inicio'
 import { Route as AuthenticatedMiBodaRouteImport } from './routes/_authenticated/mi-boda'
 import { Route as AuthenticatedMisBodasRouteImport } from './routes/_authenticated/mis-bodas'
+import { Route as AuthenticatedAdminCalendarioRouteImport } from './routes/_authenticated/_admin/calendario'
 import { Route as AuthenticatedAdminCatalogoRouteImport } from './routes/_authenticated/_admin/catalogo'
 import { Route as AuthenticatedAdminPlantillasRouteImport } from './routes/_authenticated/_admin/plantillas'
 import { Route as AuthenticatedAdminProveedoresRouteImport } from './routes/_authenticated/_admin/proveedores'
@@ -67,6 +68,12 @@ const AuthenticatedMisBodasRoute = AuthenticatedMisBodasRouteImport.update({
   path: '/mis-bodas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminCalendarioRoute =
+  AuthenticatedAdminCalendarioRouteImport.update({
+    id: '/calendario',
+    path: '/calendario',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminCatalogoRoute =
   AuthenticatedAdminCatalogoRouteImport.update({
     id: '/catalogo',
@@ -141,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/inicio': typeof AuthenticatedInicioRoute
   '/mi-boda': typeof AuthenticatedMiBodaRoute
   '/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
   '/proveedores': typeof AuthenticatedAdminProveedoresRoute
@@ -160,6 +168,7 @@ export interface FileRoutesByTo {
   '/inicio': typeof AuthenticatedInicioRoute
   '/mi-boda': typeof AuthenticatedMiBodaRoute
   '/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
   '/proveedores': typeof AuthenticatedAdminProveedoresRoute
@@ -182,6 +191,7 @@ export interface FileRoutesById {
   '/_authenticated/inicio': typeof AuthenticatedInicioRoute
   '/_authenticated/mi-boda': typeof AuthenticatedMiBodaRoute
   '/_authenticated/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/_authenticated/_admin/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/_authenticated/_admin/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/_authenticated/_admin/plantillas': typeof AuthenticatedAdminPlantillasRoute
   '/_authenticated/_admin/proveedores': typeof AuthenticatedAdminProveedoresRoute
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/mi-boda'
     | '/mis-bodas'
+    | '/calendario'
     | '/catalogo'
     | '/plantillas'
     | '/proveedores'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/mi-boda'
     | '/mis-bodas'
+    | '/calendario'
     | '/catalogo'
     | '/plantillas'
     | '/proveedores'
@@ -243,6 +255,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inicio'
     | '/_authenticated/mi-boda'
     | '/_authenticated/mis-bodas'
+    | '/_authenticated/_admin/calendario'
     | '/_authenticated/_admin/catalogo'
     | '/_authenticated/_admin/plantillas'
     | '/_authenticated/_admin/proveedores'
@@ -322,6 +335,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/mis-bodas'
       preLoaderRoute: typeof AuthenticatedMisBodasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/_admin/calendario': {
+      id: '/_authenticated/_admin/calendario'
+      path: '/calendario'
+      fullPath: '/calendario'
+      preLoaderRoute: typeof AuthenticatedAdminCalendarioRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/_admin/catalogo': {
       id: '/_authenticated/_admin/catalogo'
@@ -404,6 +424,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminCalendarioRoute: typeof AuthenticatedAdminCalendarioRoute
   AuthenticatedAdminCatalogoRoute: typeof AuthenticatedAdminCatalogoRoute
   AuthenticatedAdminPlantillasRoute: typeof AuthenticatedAdminPlantillasRoute
   AuthenticatedAdminProveedoresRoute: typeof AuthenticatedAdminProveedoresRoute
@@ -416,6 +437,7 @@ interface AuthenticatedAdminRouteRouteChildren {
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
   {
+    AuthenticatedAdminCalendarioRoute: AuthenticatedAdminCalendarioRoute,
     AuthenticatedAdminCatalogoRoute: AuthenticatedAdminCatalogoRoute,
     AuthenticatedAdminPlantillasRoute: AuthenticatedAdminPlantillasRoute,
     AuthenticatedAdminProveedoresRoute: AuthenticatedAdminProveedoresRoute,

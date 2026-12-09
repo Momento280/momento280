@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { budgetQuery, productsQuery } from "@/lib/queries";
 import { BUDGET_STATUSES, labelOf } from "@/lib/labels";
+import { emailNotificationsSoon } from "@/lib/notify-emails";
 import { budgetTotal, formatDateTime, formatEUR } from "@/lib/rules";
 import { EmptyState, Pill, SimpleSelect } from "@/components/bits";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,10 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
   const qc = useQueryClient();
   const { data } = useQuery(budgetQuery(weddingId));
   const { data: products = [] } = useQuery({ ...productsQuery, enabled: canEdit });
-  const refresh = () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] });
+  const refresh = () => {
+    emailNotificationsSoon();
+    return qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] });
+  };
   const fail = () => toast.error("No se ha podido guardar el presupuesto.");
 
   const addItem = useMutation({
@@ -51,8 +55,12 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
       if (status === "aceptado" && !data?.budget?.accepted_at) patch.accepted_at = now;
       const { error } = await supabase.from("budgets").update(patch).eq("wedding_id", weddingId);
       if (error) throw new Error(error.message);
+      return status;
     },
-    onSuccess: refresh,
+    onSuccess: (status) => {
+      if (status === "enviado") toast.success("Presupuesto enviado. Planner y novios han sido avisados.");
+      void refresh();
+    },
     onError: fail,
   });
 
@@ -68,6 +76,11 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
             <SimpleSelect label="Estado del presupuesto" className="w-44" value={budget?.status ?? "borrador"} onChange={(s) => setStatus.mutate(s)} options={BUDGET_STATUSES} />
           ) : (
             <Pill tone="gold">{labelOf(BUDGET_STATUSES, budget?.status)}</Pill>
+          )}
+          {canEdit && (budget?.status ?? "borrador") === "borrador" && (
+            <Button variant="gold" disabled={items.length === 0 || setStatus.isPending} onClick={() => setStatus.mutate("enviado")}>
+              <Send /> Enviar presupuesto
+            </Button>
           )}
           {budget?.sent_at && <span>Enviado: {formatDateTime(budget.sent_at)}</span>}
           {budget?.accepted_at && <span>Aceptado: {formatDateTime(budget.accepted_at)}</span>}

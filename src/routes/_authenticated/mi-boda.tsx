@@ -1,9 +1,11 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { weddingsQuery } from "@/lib/queries";
+import { budgetQuery, weddingsQuery } from "@/lib/queries";
 import { daysUntil, formatDate } from "@/lib/rules";
 import { EmptyState, MediaImage } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { BudgetTab } from "@/components/wedding/budget-tab";
+import { UpcomingAppointments } from "@/components/wedding/upcoming-appointments";
 import { DesignsSection } from "@/components/wedding/designs-section";
 import { Moodboard } from "@/components/wedding/moodboard";
 import { SeatingSection } from "@/components/wedding/seating-section";
@@ -21,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/mi-boda")({
 function MyWedding() {
   const { data: weddings } = useSuspenseQuery(weddingsQuery);
   const wedding = weddings[0];
+  // The budget only reaches the couple once it has been sent; a draft comes back empty.
+  const { data: budget } = useQuery({ ...budgetQuery(wedding?.id ?? ""), enabled: !!wedding });
   if (!wedding) {
     return <EmptyState title="Vuestra boda aún no está disponible" hint="En cuanto el equipo la prepare, la veréis aquí." />;
   }
@@ -51,6 +55,18 @@ function MyWedding() {
         </div>
       </section>
 
+      <div className="mt-12 empty:hidden">
+        <UpcomingAppointments weddingId={wedding.id} />
+      </div>
+
+      {budget?.budget && (
+        <section className="mt-14">
+          <p className="eyebrow">Vuestro pedido</p>
+          <h2 className="mt-1 mb-6 text-4xl">Presupuesto</h2>
+          <BudgetTab weddingId={wedding.id} canEdit={false} />
+        </section>
+      )}
+
       <section className="mt-14">
         <p className="eyebrow">Vuestras piezas</p>
         <h2 className="mt-1 mb-2 text-4xl">Diseños</h2>
@@ -61,8 +77,8 @@ function MyWedding() {
       <section className="mt-14">
         <p className="eyebrow">Invitados</p>
         <h2 className="mt-1 mb-2 text-4xl">Seating plan</h2>
-        <p className="mb-6 text-muted-foreground">Vuestra wedding planner y nuestro equipo mantienen el seating al día.</p>
-        <SeatingSection weddingId={wedding.id} canEdit={false} showHistory={false} />
+        <p className="mb-6 text-muted-foreground">Subid vuestra lista o añadid invitados uno a uno. Podéis cambiarla hasta 5 días antes de la boda.</p>
+        <SeatingSection weddingId={wedding.id} weddingDate={wedding.wedding_date} weddingName={wedding.name} role="cliente" showHistory={false} />
       </section>
 
       <section className="mt-14">

@@ -93,6 +93,23 @@ export const UNIT_LABELS: Option[] = [
   { value: "m2", label: "m²" },
 ];
 
+export const APPOINTMENT_TYPES: Option[] = [
+  { value: "visita_tecnica", label: "Visita técnica" },
+  { value: "degustacion", label: "Degustación" },
+  { value: "reunion_diseno", label: "Reunión de diseño" },
+  { value: "entrega", label: "Entrega" },
+  { value: "otro", label: "Otro" },
+];
+
+/** Calendar colour of each appointment type. */
+export const APPOINTMENT_COLORS: Record<string, string> = {
+  visita_tecnica: "#3b6fb6",
+  degustacion: "#4a9b6e",
+  reunion_diseno: "#7b5ea7",
+  entrega: "#d98a3d",
+  otro: "#8a8a8a",
+};
+
 export const ROLE_LABELS: Record<string, string> = {
   admin: "Equipo Momento280",
   planner: "Wedding planner",

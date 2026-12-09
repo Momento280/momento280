@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { notificationsQuery, type Role } from "@/lib/queries";
-import { formatDateTime } from "@/lib/rules";
+import { meQuery, notificationsQuery, type Role } from "@/lib/queries";
+import { formatDateTime, notificationTab } from "@/lib/rules";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,22 @@ export function NotificationsBell({ role }: { role: Role }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const unread = data.filter((n) => !n.read_at);
+  const { data: me } = useQuery(meQuery);
+  const userId = me?.id;
+
+  // New notifications reach the bell as they are created.
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel(`notifications-${userId}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, () => {
+        void qc.invalidateQueries({ queryKey: ["notifications"] });
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [qc, userId]);
 
   const markRead = useMutation({
     mutationFn: async (ids: string[]) => {
@@ -33,7 +49,7 @@ export function NotificationsBell({ role }: { role: Role }) {
       void navigate({ to: "/leads/$leadId", params: { leadId: n.entity_id } });
     } else if (n.entity === "wedding") {
       if (role === "cliente") void navigate({ to: "/mi-boda" });
-      else void navigate({ to: "/bodas/$bodaId", params: { bodaId: n.entity_id } });
+      else void navigate({ to: "/bodas/$bodaId", params: { bodaId: n.entity_id }, search: { tab: notificationTab(n.type) } });
     }
   }
 

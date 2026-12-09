@@ -132,3 +132,85 @@ describe("costs and margins", () => {
     expect(byWedding.has("w2")).toBe(false);
   });
 });
+
+import {
+  SEATING_LOCK_DAYS,
+  allergenSummary,
+  appointmentReminderDue,
+  canEditSeating,
+  guessGuestColumns,
+  guestExportRows,
+  menuSummary,
+  normalizeTableName,
+  parseGuestLine,
+  splitAllergies,
+} from "@/lib/rules";
+
+describe("seating lock", () => {
+  const today = new Date(2027, 4, 10, 12);
+  it("locks planners and couples at 5 days or fewer, never the team", () => {
+    expect(SEATING_LOCK_DAYS).toBe(5);
+    expect(canEditSeating("planner", "2027-05-16", today)).toBe(true);
+    expect(canEditSeating("planner", "2027-05-15", today)).toBe(false);
+    expect(canEditSeating("cliente", "2027-05-12", today)).toBe(false);
+    expect(canEditSeating("cliente", "2027-05-16", today)).toBe(true);
+    expect(canEditSeating("admin", "2027-05-11", today)).toBe(true);
+  });
+});
+
+describe("guest import", () => {
+  it("finds the columns of the template", () => {
+    expect(guessGuestColumns(["Nombre completo", "Mesa", "Menú (Normal/Vegetariano/Vegano/Celíaco/Otro)", "Alergias", "Notas"])).toEqual({
+      full_name: 0, table: 1, menu: 2, allergies: 3, notes: 4,
+    });
+    expect(guessGuestColumns(["Columna A", "Grupo"])).toEqual({ table: 1 });
+  });
+  it("reads a free-text line", () => {
+    expect(parseGuestLine("Ana Ruiz - Mesa 3 - Menú vegetariano")).toEqual({ full_name: "Ana Ruiz", table: "Mesa 3", menu: "vegetariano", allergies: "", notes: "" });
+    expect(parseGuestLine("2. Pau Soler – mesa 12 – Alergia: gluten")?.allergies).toBe("gluten");
+    expect(parseGuestLine("   ")).toBeNull();
+    expect(parseGuestLine("Lista de invitados")).toBeNull();
+  });
+  it("normalises table names and allergies", () => {
+    expect(normalizeTableName("7")).toBe("Mesa 7");
+    expect(normalizeTableName("mesa 07")).toBe("Mesa 7");
+    expect(normalizeTableName("Presidencial")).toBe("Presidencial");
+    expect(splitAllergies("gluten, Frutos Secos y kiwi", ["Gluten", "Frutos secos"])).toEqual({ names: ["Gluten", "Frutos secos"], other: "kiwi" });
+  });
+});
+
+describe("menu and allergen summary", () => {
+  const menus = [{ id: "n", name: "Normal" }, { id: "v", name: "Vegano" }];
+  it("counts guests per menu with their share", () => {
+    const guests = [{ menu_id: "n" }, { menu_id: "n" }, { menu_id: "n" }, { menu_id: "v" }];
+    expect(menuSummary(guests, menus)).toEqual([{ name: "Normal", count: 3, pct: 75 }, { name: "Vegano", count: 1, pct: 25 }]);
+  });
+  it("counts guests per allergen", () => {
+    const guests = [{ allergen_ids: ["g"] }, { allergen_ids: ["g", "l"] }, { allergen_ids: [] }];
+    expect(allergenSummary(guests, [{ id: "l", name: "Lactosa" }, { id: "g", name: "Gluten" }, { id: "x", name: "Soja" }])).toEqual([
+      { name: "Gluten", count: 2 }, { name: "Lactosa", count: 1 },
+    ]);
+  });
+});
+
+describe("guest export", () => {
+  const g = (full_name: string, table: string | null) => ({ full_name, table, menu: "Normal", allergies: "", notes: "" });
+  const guests = [g("Zoe", "Mesa 1"), g("Ana", "Mesa 2"), g("Berta", "Mesa 1"), g("Carla", null)];
+  it("sorts A-Z", () => {
+    expect(guestExportRows(guests, "alfabetico", ["Mesa 1", "Mesa 2"]).slice(1).map((r) => r[0])).toEqual(["Ana", "Berta", "Carla", "Zoe"]);
+  });
+  it("groups by table with a heading row", () => {
+    expect(guestExportRows(guests, "mesas", ["Mesa 1", "Mesa 2"]).slice(1).map((r) => r[0])).toEqual([
+      "Mesa 1 (2)", "Berta", "Zoe", "Mesa 2 (1)", "Ana", "Sin mesa (1)", "Carla",
+    ]);
+  });
+});
+
+describe("appointment reminders", () => {
+  it("are due the day before, in Spanish time", () => {
+    const at9 = new Date("2027-03-10T08:00:00Z");
+    expect(appointmentReminderDue("2027-03-11T17:00:00Z", at9)).toBe(true);
+    expect(appointmentReminderDue("2027-03-11T23:30:00Z", at9)).toBe(false);
+    expect(appointmentReminderDue("2027-03-10T17:00:00Z", at9)).toBe(false);
+  });
+});

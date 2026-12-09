@@ -15,6 +15,8 @@ import { CostsTab } from "@/components/wedding/costs-tab";
 import { DesignsSection } from "@/components/wedding/designs-section";
 import { Moodboard } from "@/components/wedding/moodboard";
 import { SeatingSection } from "@/components/wedding/seating-section";
+import { UpcomingAppointments } from "@/components/wedding/upcoming-appointments";
+import { emailNotificationsSoon } from "@/lib/notify-emails";
 import { StatusSteps } from "@/components/wedding/status-steps";
 import { SuppliersTab } from "@/components/wedding/suppliers-tab";
 import { TimelineSection } from "@/components/wedding/timeline-section";
@@ -106,7 +108,7 @@ function WeddingPage() {
           <DesignsSection weddingId={wedding.id} role={me.role} />
         </TabsContent>
         <TabsContent value="seating" className="mt-6">
-          <SeatingSection weddingId={wedding.id} canEdit showHistory />
+          <SeatingSection weddingId={wedding.id} weddingDate={wedding.wedding_date} weddingName={wedding.name} role={me.role} showHistory />
         </TabsContent>
         {isAdmin && (
           <TabsContent value="proveedores" className="mt-6">
@@ -129,6 +131,7 @@ function Summary({ wedding, isAdmin }: { wedding: Wedding; isAdmin: boolean }) {
           <h2 className="mb-5 text-2xl">Estado del proyecto</h2>
           <StatusSteps status={wedding.status} />
         </section>
+        <UpcomingAppointments weddingId={wedding.id} showEmpty={isAdmin} />
         <section className="rounded-xl border bg-card p-5 shadow-soft">
           <h2 className="mb-4 text-2xl">Moodboard</h2>
           <Moodboard wedding={wedding} canEdit={isAdmin} />
@@ -165,6 +168,7 @@ function AdminPanel({ wedding }: { wedding: Wedding }) {
     },
     onSuccess: () => {
       toast.success("Boda guardada.");
+      emailNotificationsSoon();
       void qc.invalidateQueries({ queryKey: ["weddings"] });
     },
     onError: fail,

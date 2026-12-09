@@ -1,26 +1,42 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import { Download, FileUp, Lock, Plus, Search, Settings2, Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { seatingQuery } from "@/lib/queries";
-import { MENUS, labelOf } from "@/lib/labels";
-import { formatDateTime } from "@/lib/rules";
+import { seatingQuery, type Role } from "@/lib/queries";
+import { buildSheetBlob, downloadBlob } from "@/lib/guest-files";
+import { emailNotificationsSoon } from "@/lib/notify-emails";
+import { SEATING_LOCK_DAYS, allergenSummary, canEditSeating, formatDateTime, guestExportRows, menuSummary, plain, seatingLocked } from "@/lib/rules";
 import { EmptyState, Field, Pill, SimpleSelect } from "@/components/bits";
+import { ImportGuestsDialog } from "@/components/wedding/seating-import";
+import { MenusDialog } from "@/components/wedding/seating-menus";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 type Guest = Tables<"guests">;
-type Draft = { id: string | null; full_name: string; table_id: string; menu: string; allergies: string; notes: string };
+type Draft = { id: string | null; full_name: string; table_id: string; menu_id: string; allergen_ids: string[]; allergies: string; notes: string };
 
-export function SeatingSection({ weddingId, canEdit, showHistory }: { weddingId: string; canEdit: boolean; showHistory: boolean }) {
+export function SeatingSection({ weddingId, weddingDate, weddingName, role, showHistory }: { weddingId: string; weddingDate: string; weddingName: string; role: Role; showHistory: boolean }) {
   const qc = useQueryClient();
   const { data } = useQuery(seatingQuery(weddingId));
   const [draft, setDraft] = useState<Draft | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "seating"] });
+  const [view, setView] = useState<"mesas" | "az">("mesas");
+  const [search, setSearch] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const [exportMode, setExportMode] = useState<"mesas" | "alfabetico">("mesas");
+  const [exportFormat, setExportFormat] = useState<"xlsx" | "csv">("xlsx");
+  const canEdit = canEditSeating(role, weddingDate);
+  const locked = seatingLocked(weddingDate);
+  const refresh = () => {
+    emailNotificationsSoon();
+    return qc.invalidateQueries({ queryKey: ["weddings", weddingId, "seating"] });
+  };
   const fail = () => toast.error("No se ha podido guardar el cambio.");
 
   const addTable = useMutation({
@@ -52,7 +68,8 @@ export function SeatingSection({ weddingId, canEdit, showHistory }: { weddingId:
       const row = {
         full_name: d.full_name.trim(),
         table_id: d.table_id === "none" ? null : d.table_id,
-        menu: d.menu,
+        menu_id: d.menu_id === "none" ? null : d.menu_id,
+        allergen_ids: d.allergen_ids,
         allergies: d.allergies.trim() || null,
         notes: d.notes.trim() || null,
       };
@@ -80,24 +97,50 @@ export function SeatingSection({ weddingId, canEdit, showHistory }: { weddingId:
   });
 
   if (!data) return <p className="text-sm text-muted-foreground">Cargando seating…</p>;
-  const { tables, guests, changes } = data;
+  const { tables, guests, changes, menus, allergens } = data;
+  const menuName = (g: Guest) => menus.find((m) => m.id === g.menu_id)?.name ?? "Sin menú";
+  const tableName = (g: Guest) => tables.find((t) => t.id === g.table_id)?.name ?? null;
+  const allergyNames = (g: Guest) => [...allergens.filter((a) => g.allergen_ids.includes(a.id)).map((a) => a.name), ...(g.allergies ? [g.allergies] : [])];
+  const defaultMenu = menus[0]?.id ?? null;
   const unseated = guests.filter((g) => !g.table_id);
-  const special = MENUS.filter((m) => m.value !== "normal")
-    .map((m) => ({ ...m, count: guests.filter((g) => g.menu === m.value).length }))
-    .filter((m) => m.count > 0);
+  const byMenu = menuSummary(guests, menus);
+  const byAllergen = allergenSummary(guests, allergens);
   const tableOptions = [{ value: "none", label: "Sin mesa" }, ...tables.map((t) => ({ value: t.id, label: t.name }))];
+  const menuOptions = menus.length ? menus.map((m) => ({ value: m.id, label: m.name })) : [{ value: "none", label: "Sin menú" }];
   const edit = (g: Guest) =>
-    setDraft({ id: g.id, full_name: g.full_name, table_id: g.table_id ?? "none", menu: g.menu, allergies: g.allergies ?? "", notes: g.notes ?? "" });
-  const blank = (tableId: string): Draft => ({ id: null, full_name: "", table_id: tableId, menu: "normal", allergies: "", notes: "" });
+    setDraft({ id: g.id, full_name: g.full_name, table_id: g.table_id ?? "none", menu_id: g.menu_id ?? defaultMenu ?? "none", allergen_ids: g.allergen_ids, allergies: g.allergies ?? "", notes: g.notes ?? "" });
+  const blank = (tableId: string): Draft => ({ id: null, full_name: "", table_id: tableId, menu_id: defaultMenu ?? "none", allergen_ids: [], allergies: "", notes: "" });
+  const sorted = [...guests].sort((a, b) => a.full_name.localeCompare(b.full_name, "es")).filter((g) => plain(g.full_name).includes(plain(search)));
 
+  async function exportList() {
+    try {
+      const rows = guestExportRows(
+        guests.map((g) => ({ full_name: g.full_name, table: tableName(g), menu: menuName(g), allergies: allergyNames(g).join(", "), notes: g.notes ?? "" })),
+        exportMode,
+        tables.map((t) => t.name),
+      );
+      const blob = await buildSheetBlob(rows, exportFormat);
+      downloadBlob(blob, `invitados-${plain(weddingName).replace(/[^a-z0-9]+/g, "-")}.${exportFormat}`);
+    } catch {
+      toast.error("No se ha podido generar el archivo.");
+    }
+  }
+
+  const pills = (g: Guest) => (
+    <span className="flex shrink-0 flex-wrap justify-end gap-1">
+      {g.menu_id !== defaultMenu && <Pill tone="gold">{menuName(g)}</Pill>}
+      {allergyNames(g).map((a) => (
+        <Pill key={a} tone="red">
+          {a}
+        </Pill>
+      ))}
+    </span>
+  );
   const guestRow = (g: Guest) => {
     const inner = (
       <>
         <span className="min-w-0 truncate">{g.full_name}</span>
-        <span className="flex shrink-0 flex-wrap justify-end gap-1">
-          {g.menu !== "normal" && <Pill tone="gold">{labelOf(MENUS, g.menu)}</Pill>}
-          {g.allergies && <Pill tone="red">{g.allergies}</Pill>}
-        </span>
+        {pills(g)}
       </>
     );
     const cls = "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 py-1.5 text-left text-sm";
@@ -116,34 +159,156 @@ export function SeatingSection({ weddingId, canEdit, showHistory }: { weddingId:
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-soft">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <span>
-            <strong className="font-display text-2xl font-medium" data-testid="guest-count">{guests.length}</strong> invitados
-          </span>
-          <span>
-            <strong className="font-display text-2xl font-medium">{tables.length}</strong> mesas
-          </span>
-          {special.map((m) => (
-            <Pill key={m.value} tone="gold">
-              {m.count} {m.label.toLowerCase()}
-            </Pill>
+      {locked && (
+        <div role="status" className="flex items-start gap-3 rounded-xl border border-gold/50 bg-gold-soft p-4 text-sm text-gold-foreground">
+          <Lock className="mt-0.5 size-4 shrink-0" />
+          <p>
+            {role === "admin"
+              ? `Quedan ${SEATING_LOCK_DAYS} días o menos para la boda: planner y novios ya no pueden cambiar el seating. El equipo sí.`
+              : `Los cambios en el seating están bloqueados a ${SEATING_LOCK_DAYS} días de la boda. Contacta con Momento280 para cualquier modificación.`}
+          </p>
+        </div>
+      )}
+
+      <div className="grid gap-4 rounded-xl border bg-card p-4 shadow-soft">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <span>
+              <strong className="font-display text-2xl font-medium" data-testid="guest-count">{guests.length}</strong> invitados
+            </span>
+            <span>
+              <strong className="font-display text-2xl font-medium">{tables.length}</strong> mesas
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canEdit && (
+              <>
+                <Button variant="outline" onClick={() => setImporting(true)}>
+                  <FileUp /> Importar lista
+                </Button>
+                <Button variant="outline" onClick={() => addTable.mutate(tables.length + 1)}>
+                  <Plus /> Añadir mesa
+                </Button>
+                <Button variant="gold" onClick={() => setDraft(blank(tables[0]?.id ?? "none"))}>
+                  <UserPlus /> Añadir invitado
+                </Button>
+              </>
+            )}
+            <Popover onOpenChange={(o) => o && void import("xlsx")}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" disabled={guests.length === 0}>
+                  <Download /> Exportar lista
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="grid w-64 gap-3">
+                <Field label="Orden">
+                  <SimpleSelect label="Orden de la lista" value={exportMode} onChange={(v) => setExportMode(v === "alfabetico" ? "alfabetico" : "mesas")} options={[{ value: "mesas", label: "Por mesas" }, { value: "alfabetico", label: "Alfabético" }]} />
+                </Field>
+                <Field label="Formato">
+                  <SimpleSelect label="Formato del archivo" value={exportFormat} onChange={(v) => setExportFormat(v === "csv" ? "csv" : "xlsx")} options={[{ value: "xlsx", label: "Excel (.xlsx)" }, { value: "csv", label: "CSV" }]} />
+                </Field>
+                <Button onClick={() => void exportList()}>
+                  <Download /> Descargar
+                </Button>
+              </PopoverContent>
+            </Popover>
+          </div>
+        </div>
+
+        {guests.length > 0 && (
+          <div className="grid gap-4 border-t pt-4 md:grid-cols-2" data-testid="seating-summary">
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="eyebrow">Por menú</p>
+                {canEdit && (
+                  <button type="button" className="inline-flex items-center gap-1 text-xs text-gold-deep underline-offset-2 hover:underline" onClick={() => setManaging(true)}>
+                    <Settings2 className="size-3" /> Menús y alérgenos
+                  </button>
+                )}
+              </div>
+              <table className="w-full text-sm">
+                <tbody>
+                  {byMenu.map((m) => (
+                    <tr key={m.name} className="border-b border-border/60 last:border-0">
+                      <td className="py-1.5">{m.name}</td>
+                      <td className="py-1.5 text-right font-medium">{m.count}</td>
+                      <td className="w-14 py-1.5 text-right text-muted-foreground">{m.pct} %</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <p className="eyebrow mb-2">Por alérgeno</p>
+              {byAllergen.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Ningún invitado con alérgenos marcados.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {byAllergen.map((a) => (
+                    <Pill key={a.name} tone="red">
+                      {a.name}: {a.count}
+                    </Pill>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {guests.length === 0 && canEdit && (
+          <button type="button" className="inline-flex items-center gap-1 justify-self-start text-xs text-gold-deep underline-offset-2 hover:underline" onClick={() => setManaging(true)}>
+            <Settings2 className="size-3" /> Menús y alérgenos
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="tablist" aria-label="Vista del listado" className="inline-flex rounded-lg border bg-card p-1">
+          {([["mesas", "Por mesas"], ["az", "Orden alfabético"]] as const).map(([v, label]) => (
+            <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={cn("rounded-md px-3 py-1.5 text-sm transition-colors", view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+              {label}
+            </button>
           ))}
         </div>
-        {canEdit && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => addTable.mutate(tables.length + 1)}>
-              <Plus /> Añadir mesa
-            </Button>
-            <Button variant="gold" onClick={() => setDraft(blank(tables[0]?.id ?? "none"))}>
-              <UserPlus /> Añadir invitado
-            </Button>
+        {view === "az" && (
+          <div className="relative min-w-0 flex-1 sm:max-w-xs">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input aria-label="Buscar invitado" placeholder="Buscar por nombre…" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         )}
       </div>
 
       {tables.length === 0 && guests.length === 0 ? (
-        <EmptyState title="Seating sin empezar" hint={canEdit ? "Crea la primera mesa para empezar a sentar invitados." : "Todavía no está disponible."} />
+        <EmptyState title="Seating sin empezar" hint={canEdit ? "Importa vuestra lista o crea la primera mesa para empezar a sentar invitados." : "Todavía no está disponible."} />
+      ) : view === "az" ? (
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
+          <table className="w-full min-w-[34rem] text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs tracking-wider text-muted-foreground uppercase">
+                <th className="px-4 py-2.5 font-normal">Nombre</th>
+                <th className="px-4 py-2.5 font-normal">Mesa</th>
+                <th className="px-4 py-2.5 font-normal">Menú</th>
+                <th className="px-4 py-2.5 font-normal">Alergias</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((g) => (
+                <tr key={g.id} className={cn("border-b border-border/60 last:border-0", canEdit && "cursor-pointer hover:bg-accent")} onClick={canEdit ? () => edit(g) : undefined}>
+                  <td className="px-4 py-2 font-medium">{g.full_name}</td>
+                  <td className="px-4 py-2 text-muted-foreground">{tableName(g) ?? "Sin mesa"}</td>
+                  <td className="px-4 py-2">{menuName(g)}</td>
+                  <td className="px-4 py-2">{allergyNames(g).join(", ") || "—"}</td>
+                </tr>
+              ))}
+              {sorted.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                    Ningún invitado coincide con la búsqueda.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {tables.map((t) => {
@@ -205,7 +370,7 @@ export function SeatingSection({ weddingId, canEdit, showHistory }: { weddingId:
       )}
 
       <Dialog open={draft !== null} onOpenChange={(o) => !o && setDraft(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">{draft?.id ? "Editar invitado" : "Añadir invitado"}</DialogTitle>
             <DialogDescription>Cada cambio queda registrado en el historial.</DialogDescription>
@@ -219,10 +384,29 @@ export function SeatingSection({ weddingId, canEdit, showHistory }: { weddingId:
                 <SimpleSelect label="Mesa" value={draft.table_id} onChange={(table_id) => setDraft({ ...draft, table_id })} options={tableOptions} />
               </Field>
               <Field label="Menú">
-                <SimpleSelect label="Menú" value={draft.menu} onChange={(menu) => setDraft({ ...draft, menu })} options={MENUS} />
+                <SimpleSelect label="Menú" value={draft.menu_id} onChange={(menu_id) => setDraft({ ...draft, menu_id })} options={menuOptions} />
               </Field>
-              <Field label="Alergias" className="sm:col-span-2">
-                <Input aria-label="Alergias" value={draft.allergies} onChange={(e) => setDraft({ ...draft, allergies: e.target.value })} />
+              <Field label="Alérgenos" className="sm:col-span-2">
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Alérgenos">
+                  {allergens.map((a) => {
+                    const on = draft.allergen_ids.includes(a.id);
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setDraft({ ...draft, allergen_ids: on ? draft.allergen_ids.filter((x) => x !== a.id) : [...draft.allergen_ids, a.id] })}
+                        className={cn("rounded-full border px-3 py-1 text-sm transition-colors", on ? "border-destructive bg-destructive/10 text-destructive" : "bg-card text-muted-foreground hover:border-foreground/40")}
+                      >
+                        {a.icon ? `${a.icon} ` : ""}
+                        {a.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Field>
+              <Field label="Otras alergias" className="sm:col-span-2">
+                <Input aria-label="Otras alergias" placeholder="Si no está en la lista, escríbela aquí" value={draft.allergies} onChange={(e) => setDraft({ ...draft, allergies: e.target.value })} />
               </Field>
               <Field label="Notas" className="sm:col-span-2">
                 <Textarea aria-label="Notas" rows={2} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
@@ -241,6 +425,13 @@ export function SeatingSection({ weddingId, canEdit, showHistory }: { weddingId:
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {canEdit && (
+        <>
+          <ImportGuestsDialog weddingId={weddingId} menus={menus} allergens={allergens} open={importing} onOpenChange={setImporting} onDone={refresh} />
+          <MenusDialog weddingId={weddingId} menus={menus} allergens={allergens} guests={guests} open={managing} onOpenChange={setManaging} onChanged={refresh} />
+        </>
+      )}
     </div>
   );
 }
