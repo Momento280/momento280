@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { useBudgetEmail } from "@/hooks/use-budget-email";
 import { leadsQuery, usersQuery, type Lead } from "@/lib/queries";
 import { LEAD_SOURCES, LEAD_STATUSES, labelOf } from "@/lib/labels";
 import { daysWithoutActivity, formatShortDate, isStaleLead } from "@/lib/rules";
@@ -54,6 +55,7 @@ function LeadsPage() {
     return true;
   });
 
+  const budgetEmail = useBudgetEmail();
   const move = useMutation({
     mutationFn: async (p: { id: string; status: string; reason?: string }) => {
       const { error } = await supabase
@@ -65,6 +67,9 @@ function LeadsPage() {
     onMutate: async (p) => {
       await qc.cancelQueries({ queryKey: ["leads"] });
       qc.setQueryData(leadsQuery.queryKey, (old) => old?.map((l) => (l.id === p.id ? { ...l, status: p.status } : l)));
+    },
+    onSuccess: (_data, p) => {
+      if (p.status === "presupuesto_enviado") budgetEmail.mutate(p.id);
     },
     onError: () => toast.error("No se ha podido mover el lead."),
     onSettled: () => qc.invalidateQueries({ queryKey: ["leads"] }),

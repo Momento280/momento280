@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetTotal, daysWithoutActivity, isStaleLead, renderTemplate } from "@/lib/rules";
+import { budgetTotal, daysWithoutActivity, followupEmailDue, isStaleLead, madridHour, renderTemplate } from "@/lib/rules";
 
 const now = new Date("2026-12-09T12:00:00Z");
 const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
@@ -40,5 +40,41 @@ describe("email template variables", () => {
     expect(renderTemplate("Hola [nombre], boda del [fecha_boda]", { nombre: "Elena", fecha_boda: "2027-05-08" })).toBe(
       "Hola Elena, boda del 8 de mayo de 2027",
     );
+  });
+});
+
+describe("automatic lead emails", () => {
+  const lead = (d: number, status = "nuevo", email: string | null = "a@b.com") => ({
+    status,
+    email,
+    last_contact_at: null,
+    created_at: daysAgo(d),
+  });
+
+  it("sends the first contact email after 3 days without activity", () => {
+    expect(followupEmailDue(lead(2), [], now)).toBe(null);
+    expect(followupEmailDue(lead(3), [], now)).toBe("primer_contacto");
+  });
+
+  it("sends the reminder after 7 days without activity", () => {
+    expect(followupEmailDue(lead(6), ["primer_contacto"], now)).toBe(null);
+    expect(followupEmailDue(lead(7), ["primer_contacto"], now)).toBe("recordatorio");
+  });
+
+  it("never sends the same email twice to a lead", () => {
+    expect(followupEmailDue(lead(4), ["primer_contacto"], now)).toBe(null);
+    expect(followupEmailDue(lead(9), ["primer_contacto", "recordatorio"], now)).toBe(null);
+  });
+
+  it("skips accepted or discarded leads and leads without email", () => {
+    expect(followupEmailDue(lead(8, "aceptado"), [], now)).toBe(null);
+    expect(followupEmailDue(lead(8, "descartado"), [], now)).toBe(null);
+    expect(followupEmailDue(lead(8, "contactado", null), [], now)).toBe(null);
+  });
+
+  it("knows when it is 9:00 in Spain, winter and summer", () => {
+    expect(madridHour(new Date("2026-12-09T08:00:30Z"))).toBe(9);
+    expect(madridHour(new Date("2026-07-01T07:00:30Z"))).toBe(9);
+    expect(madridHour(new Date("2026-07-01T08:00:30Z"))).toBe(10);
   });
 });

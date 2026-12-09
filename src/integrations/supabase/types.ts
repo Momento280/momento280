@@ -321,6 +321,42 @@ export type Database = {
           },
         ]
       }
+      lead_emails: {
+        Row: {
+          created_at: string
+          id: string
+          lead_id: string
+          sent_at: string | null
+          status: string
+          template: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          lead_id: string
+          sent_at?: string | null
+          status?: string
+          template: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lead_id?: string
+          sent_at?: string | null
+          status?: string
+          template?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_emails_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leads: {
         Row: {
           contact_name: string

@@ -158,6 +158,13 @@ export const templatesQuery = queryOptions({
   queryFn: async () => must(await supabase.from("email_templates").select("*").order("name")),
 });
 
+export const leadEmailsQuery = (leadId: string) =>
+  queryOptions({
+    queryKey: ["leads", leadId, "emails"],
+    queryFn: async () =>
+      must(await supabase.from("lead_emails").select("id, template, sent_at").eq("lead_id", leadId).eq("status", "enviado").order("sent_at")),
+  });
+
 export const notificationsQuery = queryOptions({
   queryKey: ["notifications"],
   refetchInterval: 60_000,

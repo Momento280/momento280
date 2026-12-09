@@ -4,7 +4,8 @@ import { ArrowLeft, Copy, Heart, Mail, MessageCircle, Phone, Plus, StickyNote, U
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { leadQuery, templatesQuery, usersQuery, type AppUser, type Lead } from "@/lib/queries";
+import { useBudgetEmail } from "@/hooks/use-budget-email";
+import { leadEmailsQuery, leadQuery, templatesQuery, usersQuery, type AppUser, type Lead } from "@/lib/queries";
 import { ACTIVITY_TYPES, LEAD_SOURCES, LEAD_STATUSES, labelOf } from "@/lib/labels";
 import { daysWithoutActivity, formatDateTime, isStaleLead, renderTemplate } from "@/lib/rules";
 import { copyImage, removeImages, uploadImage } from "@/lib/media";
@@ -50,14 +51,16 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
   const { lead, activities, wedding } = data;
   const refresh = () => qc.invalidateQueries({ queryKey: ["leads"] });
 
+  const budgetEmail = useBudgetEmail();
   const update = useMutation({
     mutationFn: async (patch: Partial<Lead>) => {
       const { error } = await supabase.from("leads").update(patch).eq("id", lead.id);
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => {
+    onSuccess: (_data, patch) => {
       toast.success("Lead guardado.");
       void refresh();
+      if (patch.status === "presupuesto_enviado") budgetEmail.mutate(lead.id);
     },
     onError: () => toast.error("No se ha podido guardar."),
   });
@@ -330,6 +333,7 @@ function ConvertDialog({ lead, planners, open, onOpenChange }: { lead: Lead; pla
 
 function FollowupEmail({ lead }: { lead: Lead }) {
   const { data: templates = [] } = useQuery(templatesQuery);
+  const { data: sent = [] } = useQuery(leadEmailsQuery(lead.id));
   const [key, setKey] = useState("recordatorio");
   const tpl = templates.find((t) => t.key === key) ?? templates[0];
   if (!tpl) return null;
@@ -342,6 +346,16 @@ function FollowupEmail({ lead }: { lead: Lead }) {
         <h2 className="text-2xl">Email de seguimiento</h2>
         <SimpleSelect label="Plantilla" className="w-56" value={tpl.key} onChange={setKey} options={templates.map((t) => ({ value: t.key, label: t.name }))} />
       </div>
+      {sent.length > 0 && (
+        <ul aria-label="Emails enviados automáticamente" className="mb-4 grid gap-1 text-sm text-muted-foreground">
+          {sent.map((e) => (
+            <li key={e.id}>
+              Enviado automáticamente: {templates.find((t) => t.key === e.template)?.name ?? e.template}
+              {e.sent_at ? ` · ${formatDateTime(e.sent_at)}` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-sm font-medium">{subject}</p>
       <p className="mt-2 rounded-lg bg-secondary/60 p-4 text-sm whitespace-pre-line text-foreground/80">{body}</p>
       <div className="mt-4 flex flex-wrap gap-2">

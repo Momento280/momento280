@@ -64,3 +64,31 @@ export function formatDateTime(iso: string): string {
 export function formatEUR(n: number): string {
   return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n);
 }
+
+export type LeadEmailKey = "primer_contacto" | "recordatorio" | "presupuesto_enviado";
+
+/** Days without activity after which an open lead gets each automatic email. */
+export const FIRST_EMAIL_AFTER_DAYS = 3;
+export const REMINDER_EMAIL_AFTER_DAYS = 7;
+
+/**
+ * Which automatic follow-up email an open lead is due today, if any.
+ * Each email goes out at most once per lead, and never two on the same day.
+ */
+export function followupEmailDue(
+  lead: { status: string; email: string | null; last_contact_at: string | null; created_at: string },
+  alreadySent: string[],
+  now: Date = new Date(),
+): "primer_contacto" | "recordatorio" | null {
+  if (!lead.email || lead.status === "aceptado" || lead.status === "descartado") return null;
+  const days = daysWithoutActivity(lead, now);
+  if (days >= REMINDER_EMAIL_AFTER_DAYS) return alreadySent.includes("recordatorio") ? null : "recordatorio";
+  if (days >= FIRST_EMAIL_AFTER_DAYS) return alreadySent.includes("primer_contacto") ? null : "primer_contacto";
+  return null;
+}
+
+/** Hour of the day (0-23) in Spain for a given instant. */
+export function madridHour(now: Date = new Date()): number {
+  const text = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hourCycle: "h23" }).format(now);
+  return Number(text);
+}
