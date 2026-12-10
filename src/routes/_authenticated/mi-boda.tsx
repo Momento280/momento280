@@ -1,6 +1,7 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { budgetQuery, weddingsQuery } from "@/lib/queries";
+import { isPdfPath } from "@/lib/media";
 import { daysUntil, formatDate } from "@/lib/rules";
 import { EmptyState, MediaImage } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
@@ -29,12 +30,14 @@ function MyWedding() {
     return <EmptyState title="Vuestra boda aún no está disponible" hint="En cuanto el equipo la prepare, la veréis aquí." />;
   }
   const left = daysUntil(wedding.wedding_date);
+  // A PDF in the moodboard cannot be the cover picture.
+  const cover = wedding.moodboard.find((p) => !isPdfPath(p));
   const names = wedding.name.replace(/^Boda\s+/i, "");
 
   return (
     <div className="mx-auto max-w-5xl">
       <section className="relative -mx-4 -mt-6 overflow-hidden bg-primary text-primary-foreground sm:mx-0 sm:mt-0 sm:rounded-3xl">
-        {wedding.moodboard[0] && <MediaImage path={wedding.moodboard[0]} alt="" className="absolute inset-0 size-full opacity-40" />}
+        {cover && <MediaImage path={cover} alt="" className="absolute inset-0 size-full opacity-40" />}
         <div className="relative px-6 py-16 text-center sm:py-24">
           <p className="text-xs tracking-[0.3em] text-gold uppercase">Vuestra boda</p>
           <h1 className="mt-4 text-5xl sm:text-7xl">{names}</h1>

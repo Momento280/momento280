@@ -36,6 +36,13 @@
       "when": 1796912501724,
       "tag": "0004_delete_wedding_and_all_guests",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796916211521,
+      "tag": "0005_budget_import_iva_and_guest_tables",
+      "breakpoints": true
     }
   ]
 }

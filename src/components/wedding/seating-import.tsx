@@ -1,13 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Loader2, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { GUEST_TEMPLATE_ROWS, buildSheetBlob, downloadBlob, guestFileKind, imageToDataUrl, readGuestFile } from "@/lib/guest-files";
 import { readGuestListImage } from "@/lib/guest-import.functions";
-import { GUEST_FIELDS, guessGuestColumns, matchMenuName, normalizeTableName, splitAllergies, type GuestDraft, type GuestField } from "@/lib/rules";
+import { GUEST_FIELDS, cleanGuestDrafts, guestRowDoubt, matchMenuName, normalizeTableName, splitAllergies, type GuestDraft, type GuestField } from "@/lib/rules";
+import { cn } from "@/lib/utils";
 import { FileButton, SimpleSelect } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -49,7 +50,12 @@ export function ImportGuestsDialog({
   const clean = (list: GuestDraft[]) =>
     list.map((g) => ({ ...g, full_name: g.full_name.trim(), table: normalizeTableName(g.table), menu: matchMenuName(g.menu, menuNames) }));
 
+  // Only the last file chosen counts: a slower, earlier read must never bring its preview back.
+  const readId = useRef(0);
+
   function reset() {
+    readId.current += 1;
+    read.reset();
     setSheet(null);
     setMapping(null);
     setRows(null);
@@ -59,16 +65,20 @@ export function ImportGuestsDialog({
   const read = useMutation({
     mutationFn: async (file: File) => {
       const kind = guestFileKind(file);
+      // A new file replaces the previous one and its preview before anything is read.
+      reset();
+      const id = readId.current;
       if (!kind) throw new Error("formato");
       setFileName(file.name);
       if (kind === "image") {
         const result = await readImage({ data: { image: await imageToDataUrl(file) } });
         if (result.error) throw new Error("imagen");
-        return { kind: "list" as const, guests: result.guests };
+        return { id, parsed: { kind: "list" as const, guests: cleanGuestDrafts(result.guests) } };
       }
-      return readGuestFile(file);
+      return { id, parsed: await readGuestFile(file) };
     },
-    onSuccess: (parsed) => {
+    onSuccess: ({ id, parsed }) => {
+      if (id !== readId.current) return;
       if (parsed.kind === "list") {
         if (parsed.guests.length === 0) toast.error("No hemos encontrado invitados en el archivo.");
         else setRows(clean(parsed.guests));
@@ -78,7 +88,7 @@ export function ImportGuestsDialog({
         toast.error("El archivo está vacío.");
         return;
       }
-      const guess = guessGuestColumns(parsed.headers);
+      const guess = parsed.mapping;
       const m = Object.fromEntries(GUEST_FIELDS.map((f) => [f.value, guess[f.value] != null ? String(guess[f.value]) : "none"])) as Mapping;
       setSheet({ headers: parsed.headers, rows: parsed.rows });
       setMapping(m);
@@ -135,6 +145,8 @@ export function ImportGuestsDialog({
   const needsName = mapping?.full_name === "none";
   const valid = rows?.filter((r) => r.full_name.trim()).length ?? 0;
   const newMenus = [...new Set((rows ?? []).map((r) => r.menu).filter((m) => m && !menuNames.includes(m)))];
+  const fileHas = { tables: (rows ?? []).some((r) => r.table.trim()), menus: (rows ?? []).some((r) => r.menu.trim()) };
+  const doubts = (rows ?? []).filter((r) => guestRowDoubt(r, fileHas)).length;
   const menuOptions = [{ value: "none", label: "Por defecto" }, ...[...menuNames, ...newMenus].map((m) => ({ value: m, label: m }))];
 
   return (
@@ -198,6 +210,11 @@ export function ImportGuestsDialog({
                 </div>
               </div>
             )}
+            {doubts > 0 && (
+              <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm" data-testid="import-doubts">
+                {doubts === 1 ? "Hay 1 fila en amarillo" : `Hay ${doubts} filas en amarillo`}: le falta la mesa o el menú, o el nombre no se ha leído bien. Revisadlas antes de importar.
+              </p>
+            )}
             <div className="max-h-[45vh] overflow-auto rounded-xl border">
               <table className="w-full min-w-[46rem] text-sm" data-testid="import-preview">
                 <thead className="sticky top-0 bg-card">
@@ -212,7 +229,7 @@ export function ImportGuestsDialog({
                 </thead>
                 <tbody>
                   {rows.map((r, i) => (
-                    <tr key={i} className="border-b border-border/60 last:border-0">
+                    <tr key={i} data-doubt={guestRowDoubt(r, fileHas)} className={cn("border-b border-border/60 last:border-0", guestRowDoubt(r, fileHas) && "bg-warning-soft")}>
                       <td className="p-1">
                         <Input aria-label={`Nombre, fila ${i + 1}`} className="h-8" value={r.full_name} onChange={(e) => setCell(i, "full_name", e.target.value)} />
                       </td>
@@ -246,9 +263,16 @@ export function ImportGuestsDialog({
 
         {rows && (
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={reset}>
-              Elegir otro archivo
+            <Button
+              variant="ghost"
+              onClick={() => {
+                reset();
+                onOpenChange(false);
+              }}
+            >
+              Cancelar
             </Button>
+            <FileButton label="Subir otro archivo" accept={ACCEPT} disabled={confirm.isPending} onFiles={(f) => f[0] && read.mutate(f[0])} />
             <Button variant="gold" disabled={valid === 0 || confirm.isPending} onClick={() => confirm.mutate(rows)}>
               Importar {valid} invitados
             </Button>

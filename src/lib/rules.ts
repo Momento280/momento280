@@ -183,12 +183,16 @@ export const GUEST_FIELDS: { value: GuestField; label: string }[] = [
 ];
 
 const FIELD_WORDS: Record<GuestField, string[]> = {
-  full_name: ["nombre", "invitado", "name", "guest"],
-  table: ["mesa", "grupo", "table"],
-  menu: ["menu", "plato"],
-  allergies: ["alergi", "alergen", "intolerancia", "allerg"],
-  notes: ["nota", "observacion", "comentario", "notes"],
+  full_name: ["nombre", "invitad", "name", "guest", "nom", "apellido", "asistente", "comensal"],
+  table: ["mesa", "tabla", "table", "grupo", "taula"],
+  menu: ["menu", "dieta", "plato"],
+  allergies: ["alergi", "alergen", "intoleranc", "allerg"],
+  notes: ["nota", "observaci", "comentario", "notes", "comment"],
 };
+const NAME_HEADER = /\b(nombres?|invitad[oa]s?|names?|guests?|noms?|asistentes?|comensal(es)?)\b/;
+const SURNAME_HEADER = /\b(apellidos?|surnames?|last ?names?|cognoms?)\b/;
+/** The most specific headers are matched first, so "Nombre de la mesa" is a table and not a name. */
+const GUESS_ORDER: GuestField[] = ["table", "menu", "allergies", "notes", "full_name"];
 
 /** Lower-case text without accents, for comparing what people type. */
 export function plain(text: string): string {
@@ -199,10 +203,14 @@ export function plain(text: string): string {
 export function guessGuestColumns(headers: string[]): Partial<Record<GuestField, number>> {
   const out: Partial<Record<GuestField, number>> = {};
   const used = new Set<number>();
-  for (const { value } of GUEST_FIELDS) {
-    const i = headers.findIndex((h, idx) => !used.has(idx) && FIELD_WORDS[value].some((w) => plain(h).includes(w)));
+  const cells = headers.map(plain);
+  for (const field of GUESS_ORDER) {
+    const free = (idx: number) => !used.has(idx);
+    let i = -1;
+    if (field === "full_name") i = cells.findIndex((h, idx) => free(idx) && NAME_HEADER.test(h) && !SURNAME_HEADER.test(h));
+    if (i < 0) i = cells.findIndex((h, idx) => free(idx) && FIELD_WORDS[field].some((w) => h.includes(w)));
     if (i >= 0) {
-      out[value] = i;
+      out[field] = i;
       used.add(i);
     }
   }
@@ -216,12 +224,29 @@ export function normalizeTableName(raw: string): string {
   return n ? `Mesa ${Number(n[1])}` : text;
 }
 
+/** One line of a document without bullets, numbering, tick boxes, dot leaders or stray scanning marks. */
+export function tidyLine(line: string): string {
+  return line
+    .replace(/[\u200b\ufeff]/g, "")
+    .replace(/[☐☑✓✔□■▪●◦_]+/g, " ")
+    .replace(/\[\s?[xX]?\s?\]/g, " ")
+    .replace(/\.{3,}|…+/g, " ")
+    .replace(/^[\s|:;,.·•*~'"`^-]*(?:\d{1,3}\s?[.)\]:-]\s+)?[\s|·•*~-]*/, "")
+    .replace(/[\s|:;,·•*~'"`^-]+$/, "")
+    .replace(/[ \u00a0]{2,}/g, " ")
+    .trim();
+}
+
+const isHeaderCell = (text: string) => {
+  const p = plain(text);
+  return p.length > 0 && p.length <= 45 && !/\d/.test(p) && GUESS_ORDER.some((f) => FIELD_WORDS[f].some((w) => p.includes(w))) && !MENU_WORDS.test(p);
+};
+
 const MENU_WORDS = /^(normal|vegetarian|vegan|celiac|sin gluten|infantil|kosher|halal)/;
 
 /** Reads one free-text line such as "Ana Ruiz - Mesa 3 - Menú vegetariano - Alergia: gluten". */
 export function parseGuestLine(line: string): GuestDraft | null {
-  const parts = line
-    .replace(/^\s*(?:\d+[.)]|[•*·-])\s*/, "")
+  const parts = tidyLine(line)
     .split(/\s+[-–—]\s+|[|;\t,]/)
     .map((p) => p.trim())
     .filter(Boolean);
@@ -229,6 +254,8 @@ export function parseGuestLine(line: string): GuestDraft | null {
   if (!name || plain(name).length < 2) return null;
   // A heading such as "Lista de invitados" is not a guest.
   if (rest.length === 0 && /\b(lista|listado|invitados)\b/.test(plain(name))) return null;
+  // Neither is a row of column titles ("Nombre, Mesa, Menú").
+  if (parts.every((part) => isHeaderCell(part))) return null;
   const guest: GuestDraft = { full_name: name, table: "", menu: "", allergies: "", notes: "" };
   const add = (key: "allergies" | "notes", text: string) => {
     guest[key] = guest[key] ? `${guest[key]}, ${text}` : text;
@@ -335,4 +362,320 @@ export function deletionConfirmed(typed: string, name: string): boolean {
 export function localDay(date: string): Date {
   const [y = 1970, m = 1, d = 1] = date.split("-").map(Number);
   return new Date(y, m - 1, d);
+}
+
+/* ---------- Reading guest lists ---------- */
+
+export type GuestSheet = { headers: string[]; rows: string[][]; mapping: Partial<Record<GuestField, number>> };
+/** A guest list as read from a file: a sheet whose columns can still be remapped, or guests already read. */
+export type GuestRead = ({ kind: "sheet" } & GuestSheet) | { kind: "list"; guests: GuestDraft[] };
+
+const TABLE_LABEL = /^(?:mesa|table|taula)\s*(?:n[ºo°.]?\s*)?[\wáéíóúüñç]+/i;
+const ALLERGY_HINT = /alergi|intoleran|gluten|lactosa|frutos secos|marisco|huevo|pescado|celiac|sin alergias/;
+const blankGuest = (full_name: string, table = ""): GuestDraft => ({ full_name, table, menu: "", allergies: "", notes: "" });
+const letters = (text: string) => (text.match(/\p{L}/gu) ?? []).length;
+
+/** "Mesa 3", "MESA 3 (8 pax):" or "Sin mesa" on its own: the heading of a group of guests. Returns the table name, "" for no table, or null. */
+export function tableHeading(text: string): string | null {
+  const t = tidyLine(text).replace(/\s*[([]\s*\d+[^)\]]*[)\]]\s*$/, "").replace(/\s*[-–—:]\s*\d+\s*(pax|personas|invitados|comensales)?\s*$/i, "").replace(/\s*:$/, "").trim();
+  if (/^sin mesa$/i.test(t)) return "";
+  if (!TABLE_LABEL.test(t) || t.split(/\s+/).length > 4 || /[,;|\t]/.test(t)) return null;
+  return normalizeTableName(t.replace(/^(table|taula)\b/i, "Mesa").replace(/^mesa\s*n[ºo°.]\s*/i, "Mesa "));
+}
+
+function tidyMatrix(matrix: string[][]): string[][] {
+  return matrix
+    .map((row) => row.map((c) => String(c ?? "").replace(/[\u200b\ufeff]/g, "").replace(/\s+/g, " ").trim()))
+    .filter((row) => row.some((c) => /[\p{L}\p{N}]/u.test(c)));
+}
+
+function headerRowIndex(rows: string[][], width: number): number {
+  const filled = (row: string[]) => row.filter(Boolean);
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const row = rows[i] ?? [];
+    const named = row.some((c) => c.length <= 30 && !/\d/.test(c) && (NAME_HEADER.test(plain(c)) || SURNAME_HEADER.test(plain(c))));
+    if (named && (filled(row).length >= 2 || width === 1)) return i;
+  }
+  // Without a "Nombre" title, a first row made of column titles still counts ("Mesa | Menú | Notas").
+  for (let i = 0; i < Math.min(rows.length, 2); i++) {
+    const cells = filled(rows[i] ?? []);
+    if (cells.length >= 2 && cells.filter(isHeaderCell).length >= 2 && !cells.some((c) => tableHeading(c) !== null)) return i;
+    if (cells.length > 1) break;
+  }
+  return -1;
+}
+
+/** Guesses what each column holds from its values, for sheets without a header row. */
+function guessColumnsByContent(rows: string[][], width: number): Partial<Record<GuestField, number>> {
+  const out: Partial<Record<GuestField, number>> = {};
+  const used = new Set<number>();
+  const column = (i: number) => rows.map((r) => r[i] ?? "").filter(Boolean);
+  const share = (values: string[], test: (v: string) => boolean) => (values.length === 0 ? 0 : values.filter(test).length / values.length);
+  const pick = (field: GuestField, test: (v: string) => boolean, min: number, minFilled = 0) => {
+    for (let i = 0; i < width; i++) {
+      const values = column(i);
+      if (used.has(i) || values.length === 0 || values.length < rows.length * minFilled) continue;
+      if (share(values, test) >= min) {
+        out[field] = i;
+        used.add(i);
+        return;
+      }
+    }
+  };
+  pick("table", (v) => /^\d{1,3}$/.test(v) || tableHeading(v) !== null, 0.6);
+  pick("menu", (v) => MENU_WORDS.test(plain(v)) || /^menu\b/.test(plain(v)), 0.6);
+  pick("allergies", (v) => ALLERGY_HINT.test(plain(v)), 0.5);
+  pick("full_name", (v) => letters(v) >= 2 && !/\d/.test(v), 0.6, 0.5);
+  pick("notes", (v) => letters(v) >= 2, 0.5);
+  return out;
+}
+
+/**
+ * Turns the cells of a spreadsheet or of a table in a document into a guest sheet.
+ * Copes with titles above the header, no header at all, name and surname in two columns,
+ * "Mesa 3" rows heading each group, and one column per table.
+ */
+export function readGuestMatrix(matrix: string[][]): GuestRead {
+  let rows = tidyMatrix(matrix);
+  const width = rows.reduce((w, r) => Math.max(w, r.length), 0);
+  if (rows.length === 0) return { kind: "sheet", headers: [], rows: [], mapping: {} };
+
+  // One column per table: a row of "Mesa 1 | Mesa 2 | Mesa 3" with the names underneath.
+  const tablesRow = rows.slice(0, 10).findIndex((r) => r.filter(Boolean).length >= 2 && r.filter(Boolean).every((c) => tableHeading(c) !== null));
+  if (tablesRow >= 0) {
+    const names = rows[tablesRow] ?? [];
+    const guests: GuestDraft[] = [];
+    names.forEach((label, col) => {
+      const table = tableHeading(label);
+      if (table === null) return;
+      for (const row of rows.slice(tablesRow + 1)) {
+        const name = tidyLine(row[col] ?? "");
+        if (letters(name) >= 2 && tableHeading(name) === null) guests.push(blankGuest(name, table));
+      }
+    });
+    return { kind: "list", guests };
+  }
+
+  const headerAt = headerRowIndex(rows, width);
+  let headers: string[];
+  let mapping: Partial<Record<GuestField, number>>;
+  if (headerAt >= 0) {
+    const header = rows[headerAt] ?? [];
+    headers = Array.from({ length: width }, (_, i) => header[i] ?? "");
+    const same = (row: string[]) => row.length === header.length && row.every((c, i) => plain(c) === plain(header[i] ?? ""));
+    rows = rows.slice(headerAt + 1).filter((r) => !same(r));
+    mapping = guessGuestColumns(headers);
+    // "Nombre" and "Apellidos" in two columns become one full name.
+    const surname = headers.findIndex((h, i) => SURNAME_HEADER.test(plain(h)) && i !== mapping.full_name);
+    const nameCol = mapping.full_name;
+    if (surname >= 0 && nameCol !== undefined) {
+      rows = rows.map((r) => r.map((c, i) => (i === nameCol ? `${c} ${r[surname] ?? ""}`.trim() : c)));
+    }
+  } else {
+    // A lone title above the data ("Lista de invitados") is not a guest.
+    if (width > 1 && rows.length > 1 && (rows[0] ?? []).filter(Boolean).length === 1 && /\b(lista|listado|invitados|boda)\b/.test(plain((rows[0] ?? []).join(" ")))) rows = rows.slice(1);
+    headers = Array.from({ length: width }, (_, i) => `Columna ${i + 1}`);
+    const isHeading = (r: string[]) => r.filter(Boolean).length === 1 && tableHeading(r.find(Boolean) ?? "") !== null;
+    mapping = guessColumnsByContent(rows.filter((r) => !isHeading(r) && (r.filter(Boolean).length > 1 || width === 1)), width);
+  }
+
+  // Rows such as "Mesa 3 (8)" head a group: they name the table of the guests below them.
+  const out: string[][] = [];
+  let current: string | null = null;
+  let grouped = false;
+  for (const row of rows) {
+    const cells = row.filter(Boolean);
+    const heading = cells.length === 1 ? tableHeading(cells[0] ?? "") : null;
+    if (heading !== null) {
+      current = heading;
+      grouped = true;
+      continue;
+    }
+    out.push([...Array.from({ length: width }, (_, i) => row[i] ?? ""), current ?? ""]);
+  }
+  if (!grouped) return { kind: "sheet", headers, rows: out.map((r) => r.slice(0, width)), mapping };
+  const tableCol = mapping.table;
+  if (tableCol === undefined) return { kind: "sheet", headers: [...headers, "Mesa"], rows: out, mapping: { ...mapping, table: width } };
+  return { kind: "sheet", headers, rows: out.map((r) => r.map((c, i) => (i === tableCol && !c ? (r[width] ?? "") : c)).slice(0, width)), mapping };
+}
+
+/** Reads the lines of a document or of a scanned list: a delimited table, groups under "Mesa 3" headings, or one guest per line. */
+export function readGuestLines(lines: string[]): GuestRead {
+  const clean = lines.map((l) => l.replace(/\u00a0/g, " ").trimEnd()).filter((l) => /[\p{L}\p{N}]/u.test(l));
+  // A header line with separators means the whole text is a table written as text.
+  const headerAt = clean.slice(0, 6).findIndex((l) => /[\t;|,]/.test(l) && l.split(/[\t;|,]/).filter((c) => isHeaderCell(c)).length >= 2);
+  if (headerAt >= 0) {
+    const header = clean[headerAt] ?? "";
+    const sep = ["\t", ";", "|", ","].find((s) => header.includes(s)) ?? ",";
+    return readGuestMatrix(clean.slice(headerAt).map((l) => l.split(sep)));
+  }
+  const guests: GuestDraft[] = [];
+  let current = "";
+  for (const line of clean) {
+    const heading = tableHeading(line);
+    if (heading !== null) {
+      current = heading;
+      continue;
+    }
+    // "Mesa 2: Ana Ruiz, Pau Soler, Carla Gómez"
+    const inline = /^\s*((?:mesa|table|taula)\s*\S+)\s*[:–—]\s*(.+)$/i.exec(tidyLine(line));
+    const inlineTable = inline ? tableHeading(inline[1] ?? "") : null;
+    if (inline && inlineTable !== null) {
+      for (const name of (inline[2] ?? "").split(/[,;|]|\s+y\s+/).map(tidyLine)) if (letters(name) >= 2) guests.push(blankGuest(name, inlineTable));
+      continue;
+    }
+    const guest = parseGuestLine(line);
+    if (guest && letters(guest.full_name) >= 2) guests.push(guest.table || !current ? guest : { ...guest, table: current });
+  }
+  return { kind: "list", guests };
+}
+
+/** Tidies guests read from a photo: scanning marks out, headings and column titles dropped, lines the reader left whole split into their parts. */
+export function cleanGuestDrafts(list: GuestDraft[]): GuestDraft[] {
+  const out: GuestDraft[] = [];
+  let current = "";
+  for (const raw of list) {
+    const g: GuestDraft = { full_name: tidyLine(raw.full_name), table: tidyLine(raw.table), menu: tidyLine(raw.menu), allergies: tidyLine(raw.allergies), notes: tidyLine(raw.notes) };
+    const alone = !g.table && !g.menu && !g.allergies && !g.notes;
+    const heading = alone ? tableHeading(g.full_name) : null;
+    if (heading !== null) {
+      current = heading;
+      continue;
+    }
+    if (letters(g.full_name) < 2 || isHeaderCell(g.full_name)) continue;
+    const parsed = alone ? parseGuestLine(g.full_name) : g;
+    if (!parsed) continue;
+    out.push(parsed.table || !current ? parsed : { ...parsed, table: current });
+  }
+  return out;
+}
+
+/** Whether a row of the import preview deserves a second look: an odd name, or no table or menu when the rest of the file has them. */
+export function guestRowDoubt(g: GuestDraft, file: { tables: boolean; menus: boolean }): boolean {
+  const name = g.full_name.trim();
+  if (letters(name) < 3 || /\d/.test(name) || name.length > 60) return true;
+  return (file.tables && !g.table.trim()) || (file.menus && !g.menu.trim());
+}
+
+/* ---------- Budget: VAT and importing external budgets ---------- */
+
+export const VAT_RATE = 0.21;
+
+/** Subtotal, VAT and total of a budget. With VAT off, the total is the subtotal. */
+export function vatBreakdown(subtotal: number, included: boolean): { subtotal: number; vat: number; total: number } {
+  const vat = included ? Math.round(subtotal * VAT_RATE * 100) / 100 : 0;
+  return { subtotal, vat, total: Math.round((subtotal + vat) * 100) / 100 };
+}
+
+/** "1.250,50 €", "1,250.50" or "12,5" as a number; null when the text is not an amount. */
+export function parseAmount(text: string): number | null {
+  let t = text.replace(/[€$\s\u00a0]|eur(os)?/gi, "").replace(/^[x×]/i, "");
+  if (!/^-?[\d.,]+$/.test(t) || !/\d/.test(t)) return null;
+  const comma = t.lastIndexOf(",");
+  const dot = t.lastIndexOf(".");
+  if (comma >= 0 && dot >= 0) t = comma > dot ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  else if (comma >= 0) t = /,\d{3}$/.test(t) && t.indexOf(",") !== comma ? t.replace(/,/g, "") : t.replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+export type BudgetField = "concept" | "quantity" | "unit_price" | "total";
+export type BudgetDraft = { concept: string; category: string; quantity: number; unit_price: number };
+
+const BUDGET_WORDS: Record<BudgetField, string[]> = {
+  quantity: ["cantidad", "cant", "uds", "unidades", "unid", "qty", "quantity", "ud"],
+  unit_price: ["precio unit", "unitario", "p.u", "pvp", "precio", "unit price", "price", "tarifa"],
+  total: ["total", "importe", "subtotal", "amount"],
+  concept: ["concepto", "descripcion", "producto", "articulo", "servicio", "detalle", "item", "partida", "description"],
+};
+const BUDGET_ORDER: BudgetField[] = ["quantity", "unit_price", "total", "concept"];
+const SUMMARY_ROW = /^(sub\s?total|total|iva|i\.v\.a|base imponible|suma|importe total|a pagar|pendiente|pagado|anticipo|senal)\b/;
+
+export function guessBudgetColumns(headers: string[]): Partial<Record<BudgetField, number>> {
+  const out: Partial<Record<BudgetField, number>> = {};
+  const used = new Set<number>();
+  const cells = headers.map(plain);
+  for (const field of BUDGET_ORDER) {
+    const i = cells.findIndex((h, idx) => !used.has(idx) && h.length <= 40 && BUDGET_WORDS[field].some((w) => (w.length <= 3 ? h === w || h === `${w}.` : h.includes(w))));
+    if (i >= 0) {
+      out[field] = i;
+      used.add(i);
+    }
+  }
+  return out;
+}
+
+const CATEGORY_WORDS: [string, string[]][] = [
+  ["welcome", ["welcome", "bienvenida"]],
+  ["meseros", ["mesero"]],
+  ["seating_plan", ["seating", "distribucion", "mesas"]],
+  ["minutas", ["minuta", "menu", "carta"]],
+  ["senalizacion", ["senalizacion", "senaletica", "cartel"]],
+];
+
+/** The product category a budget line most likely belongs to, from the words of its concept; "otros" when none fits. */
+export function guessBudgetCategory(concept: string): string {
+  const p = plain(concept);
+  return CATEGORY_WORDS.find(([, words]) => words.some((w) => new RegExp(`\\b${w}`).test(p)))?.[0] ?? "otros";
+}
+
+/**
+ * One budget line from what a document says. Quantities are whole units: a line with a fractional
+ * quantity, or with only a total, becomes one unit at the line's total. Returns null for rows that
+ * are not lines (no concept, no amount, or a totals row).
+ */
+export function budgetLineFrom(row: { concept: string; quantity: number | null; unit_price: number | null; total: number | null }): BudgetDraft | null {
+  const concept = tidyLine(row.concept);
+  if (letters(concept) < 2 || SUMMARY_ROW.test(plain(concept))) return null;
+  if (row.unit_price === null && row.total === null) return null;
+  const qty = row.quantity !== null && row.quantity > 0 ? row.quantity : 1;
+  const total = row.total ?? qty * (row.unit_price ?? 0);
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  const line = (quantity: number, unit_price: number): BudgetDraft => ({ concept, category: guessBudgetCategory(concept), quantity, unit_price: Math.max(0, cents(unit_price)) });
+  if (!Number.isInteger(qty)) return line(1, total);
+  const unit = row.unit_price ?? total / qty;
+  // When quantity × price does not give the stated total, the total wins.
+  if (row.total !== null && Math.abs(qty * cents(unit) - row.total) > 0.01) return line(1, row.total);
+  return line(qty, unit);
+}
+
+/** Reads the rows of a budget spreadsheet: finds the header wherever it is and skips titles and totals. */
+export function readBudgetMatrix(matrix: string[][]): BudgetDraft[] {
+  const rows = tidyMatrix(matrix);
+  const width = rows.reduce((w, r) => Math.max(w, r.length), 0);
+  let headerAt = -1;
+  let mapping: Partial<Record<BudgetField, number>> = {};
+  for (let i = 0; i < Math.min(rows.length, 25); i++) {
+    const guess = guessBudgetColumns(rows[i] ?? []);
+    if (Object.keys(guess).length >= 2 && !(rows[i] ?? []).some((c) => parseAmount(c) !== null)) {
+      headerAt = i;
+      mapping = guess;
+      break;
+    }
+  }
+  const data = rows.slice(headerAt + 1);
+  if (headerAt < 0 || mapping.concept === undefined) {
+    // No usable header: the wordiest column is the concept, and the numeric columns are quantity, price and total in that order.
+    const cols = Array.from({ length: width }, (_, i) => data.map((r) => r[i] ?? "").filter(Boolean));
+    const numeric = cols.map((c, i) => ({ i, share: c.length ? c.filter((v) => parseAmount(v) !== null).length / c.length : 0, n: c.length }));
+    const texty = cols.map((c, i) => ({ i, score: c.filter((v) => parseAmount(v) === null).reduce((s, v) => s + letters(v), 0) })).sort((a, b) => b.score - a.score)[0];
+    const nums = numeric.filter((c) => c.n > 0 && c.share >= 0.6 && c.i !== texty?.i && mapping.quantity !== c.i && mapping.unit_price !== c.i && mapping.total !== c.i).map((c) => c.i);
+    mapping = { ...mapping };
+    if (mapping.concept === undefined && texty) mapping.concept = texty.i;
+    if (headerAt < 0) {
+      const [first, second, third] = nums;
+      if (first !== undefined && second !== undefined && third !== undefined) mapping = { ...mapping, quantity: first, unit_price: second, total: third };
+      else if (first !== undefined && second !== undefined) mapping = { ...mapping, quantity: first, total: second };
+      else if (first !== undefined) mapping = { ...mapping, total: first };
+    }
+  }
+  const at = (row: string[], field: BudgetField) => {
+    const col = mapping[field];
+    return col === undefined ? "" : (row[col] ?? "");
+  };
+  const num = (row: string[], field: BudgetField) => (at(row, field) ? parseAmount(at(row, field)) : null);
+  return data
+    .map((row) => budgetLineFrom({ concept: at(row, "concept"), quantity: num(row, "quantity"), unit_price: num(row, "unit_price"), total: num(row, "total") }))
+    .filter((l): l is BudgetDraft => l !== null);
 }

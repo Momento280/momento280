@@ -46,6 +46,7 @@ export const PRODUCT_CATEGORIES: Option[] = [
   { value: "seating_plan", label: "Seating plan" },
   { value: "minutas", label: "Minutas" },
   { value: "meseros", label: "Meseros" },
+  { value: "senalizacion", label: "Señalización" },
   { value: "otros", label: "Otros" },
 ];
 

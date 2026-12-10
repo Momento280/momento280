@@ -233,3 +233,125 @@ describe("weddings in the calendar", () => {
     expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2027, 5, 12, 0]);
   });
 });
+
+import {
+  VAT_RATE,
+  budgetLineFrom,
+  cleanGuestDrafts,
+  guessBudgetCategory,
+  guestRowDoubt,
+  parseAmount,
+  readBudgetMatrix,
+  readGuestLines,
+  readGuestMatrix,
+  vatBreakdown,
+} from "@/lib/rules";
+
+const guestsOf = (read: ReturnType<typeof readGuestMatrix>) => {
+  if (read.kind === "list") return read.guests.map((g) => [g.full_name, g.table]);
+  const { mapping, rows } = read;
+  const at = (r: string[], i: number | undefined) => (i === undefined ? "" : (r[i] ?? ""));
+  return rows.map((r) => [at(r, mapping.full_name), at(r, mapping.table)]);
+};
+
+describe("reading guest lists", () => {
+  it("accepts the common names of each column", () => {
+    expect(guessGuestColumns(["Invitado", "Nº Mesa", "Dieta", "Intolerancias", "Observaciones"])).toEqual({ full_name: 0, table: 1, menu: 2, allergies: 3, notes: 4 });
+    expect(guessGuestColumns(["Guest", "Table", "Tipo menú", "Allergies", "Notes"])).toEqual({ full_name: 0, table: 1, menu: 2, allergies: 3, notes: 4 });
+    expect(guessGuestColumns(["Nombre y apellidos", "Tabla", "Menu", "Alérgenos", "Comentarios"])).toEqual({ full_name: 0, table: 1, menu: 2, allergies: 3, notes: 4 });
+    expect(guessGuestColumns(["Nom", "Grupo"])).toEqual({ full_name: 0, table: 1 });
+  });
+  it("skips empty rows, separators and a title above the header, and trims cells", () => {
+    const read = readGuestMatrix([["Boda Laura y Marc"], [], ["  Nombre ", " Mesa "], ["---", "---"], ["  Ana Ruiz  ", " 3 "], ["", ""], ["Pau Soler", ""]]);
+    expect(read.kind).toBe("sheet");
+    expect(guestsOf(read)).toEqual([["Ana Ruiz", "3"], ["Pau Soler", ""]]);
+  });
+  it("treats the first row as a guest when it is not a header", () => {
+    const read = readGuestMatrix([["Ana Ruiz", "Mesa 1", "Normal"], ["Pau Soler", "Mesa 2", "Vegano"]]);
+    expect(read.kind === "sheet" && read.mapping).toEqual({ full_name: 0, table: 1, menu: 2 });
+    expect(guestsOf(read)).toEqual([["Ana Ruiz", "Mesa 1"], ["Pau Soler", "Mesa 2"]]);
+  });
+  it("keeps rows that only have a name", () => {
+    expect(guestsOf(readGuestMatrix([["Invitados"], ["Ana Ruiz"], ["Pau Soler"]]))).toEqual([["Ana Ruiz", ""], ["Pau Soler", ""]]);
+  });
+  it("joins name and surname columns", () => {
+    expect(guestsOf(readGuestMatrix([["Nombre", "Apellidos", "Mesa"], ["Ana", "Ruiz Martí", "1"]]))).toEqual([["Ana Ruiz Martí", "1"]]);
+  });
+  it("reads lists grouped under a heading per table, such as our own export", () => {
+    const read = readGuestMatrix([["Nombre completo", "Mesa asignada", "Menú"], ["Mesa 1 (2)", "", ""], ["Ana Ruiz", "", "Normal"], ["Pau Soler", "", "Vegano"], ["Mesa 2 (1)", "", ""], ["Carla Gómez", "", "Normal"]]);
+    expect(guestsOf(read)).toEqual([["Ana Ruiz", "Mesa 1"], ["Pau Soler", "Mesa 1"], ["Carla Gómez", "Mesa 2"]]);
+    expect(guestsOf(readGuestMatrix([["MESA 1"], ["Ana Ruiz"], ["MESA 2"], ["Pau Soler"]]))).toEqual([["Ana Ruiz", "Mesa 1"], ["Pau Soler", "Mesa 2"]]);
+  });
+  it("reads one column per table", () => {
+    expect(guestsOf(readGuestMatrix([["Mesa 1", "Mesa 2"], ["Ana Ruiz", "Pau Soler"], ["Carla Gómez", ""]]))).toEqual([["Ana Ruiz", "Mesa 1"], ["Carla Gómez", "Mesa 1"], ["Pau Soler", "Mesa 2"]]);
+  });
+  it("reads document lines with any common separator, or only a name", () => {
+    const read = readGuestLines(["Lista de invitados", "1. Ana Ruiz; Mesa 3; Vegetariano", "Pau Soler | mesa 4", "Carla Gómez\tMesa 5", "• Marc Vidal", "Mesa 9:", "Laia Pons", "Mesa 10: Joan Mas, Núria Font"]);
+    expect(guestsOf(read)).toEqual([["Ana Ruiz", "Mesa 3"], ["Pau Soler", "Mesa 4"], ["Carla Gómez", "Mesa 5"], ["Marc Vidal", ""], ["Laia Pons", "Mesa 9"], ["Joan Mas", "Mesa 10"], ["Núria Font", "Mesa 10"]]);
+    expect(guestsOf(readGuestLines(["Nombre; Mesa; Menú", "Ana Ruiz; 2; Normal"]))).toEqual([["Ana Ruiz", "2"]]);
+  });
+  it("cleans what a scanned photo leaves behind", () => {
+    const g = (full_name: string, table = "") => ({ full_name, table, menu: "", allergies: "", notes: "" });
+    expect(cleanGuestDrafts([g("Nombre"), g("Mesa 2"), g("☐ 1. Ana Ruiz ....."), g("|"), g("Pau Soler - Mesa 7"), g("Carla Gómez", "Mesa 1")]).map((x) => [x.full_name, x.table])).toEqual([
+      ["Ana Ruiz", "Mesa 2"], ["Pau Soler", "Mesa 7"], ["Carla Gómez", "Mesa 1"],
+    ]);
+  });
+  it("flags rows missing a table or menu only when the file has them", () => {
+    const g = { full_name: "Ana Ruiz", table: "", menu: "", allergies: "", notes: "" };
+    expect(guestRowDoubt(g, { tables: true, menus: false })).toBe(true);
+    expect(guestRowDoubt(g, { tables: false, menus: true })).toBe(true);
+    expect(guestRowDoubt(g, { tables: false, menus: false })).toBe(false);
+    expect(guestRowDoubt({ ...g, full_name: "A1" }, { tables: false, menus: false })).toBe(true);
+  });
+});
+
+describe("budget VAT", () => {
+  it("adds 21% on the budget total only when switched on", () => {
+    expect(VAT_RATE).toBe(0.21);
+    expect(vatBreakdown(1000, true)).toEqual({ subtotal: 1000, vat: 210, total: 1210 });
+    expect(vatBreakdown(652.5, true)).toEqual({ subtotal: 652.5, vat: 137.03, total: 789.53 });
+    expect(vatBreakdown(1000, false)).toEqual({ subtotal: 1000, vat: 0, total: 1000 });
+  });
+});
+
+describe("importing a budget", () => {
+  it("reads Spanish and English amounts", () => {
+    expect(parseAmount("1.250,50 €")).toBe(1250.5);
+    expect(parseAmount("1,250.50")).toBe(1250.5);
+    expect(parseAmount("12,5")).toBe(12.5);
+    expect(parseAmount("1.200")).toBe(1200);
+    expect(parseAmount("Mesa 3")).toBeNull();
+  });
+  it("assigns the category from the owner's keywords", () => {
+    expect(guessBudgetCategory("Cartel de bienvenida")).toBe("welcome");
+    expect(guessBudgetCategory("Welcome sign metacrilato")).toBe("welcome");
+    expect(guessBudgetCategory("Seating plan espejo")).toBe("seating_plan");
+    expect(guessBudgetCategory("Distribución de mesas")).toBe("seating_plan");
+    expect(guessBudgetCategory("Minutas personalizadas")).toBe("minutas");
+    expect(guessBudgetCategory("Carta de bebidas")).toBe("minutas");
+    expect(guessBudgetCategory("Señalética del jardín")).toBe("senalizacion");
+    expect(guessBudgetCategory("Cartel direccional")).toBe("senalizacion");
+    expect(guessBudgetCategory("Transporte")).toBe("otros");
+  });
+  it("builds whole-unit lines and trusts the stated total", () => {
+    expect(budgetLineFrom({ concept: "Minutas", quantity: 120, unit_price: 1.5, total: 180 })).toEqual({ concept: "Minutas", category: "minutas", quantity: 120, unit_price: 1.5 });
+    expect(budgetLineFrom({ concept: "Montaje", quantity: 2.5, unit_price: 60, total: 150 })).toEqual({ concept: "Montaje", category: "otros", quantity: 1, unit_price: 150 });
+    expect(budgetLineFrom({ concept: "Welcome", quantity: null, unit_price: null, total: 250 })).toEqual({ concept: "Welcome", category: "welcome", quantity: 1, unit_price: 250 });
+    expect(budgetLineFrom({ concept: "Total", quantity: null, unit_price: null, total: 430 })).toBeNull();
+    expect(budgetLineFrom({ concept: "PAPELERÍA", quantity: null, unit_price: null, total: null })).toBeNull();
+  });
+  it("reads a spreadsheet with a title, flexible headers and a totals row", () => {
+    const lines = readBudgetMatrix([
+      ["Presupuesto Boda Laura & Marc"],
+      ["Descripción", "Uds", "Precio unitario", "Importe"],
+      ["Welcome de metacrilato", "1", "250,00 €", "250,00 €"],
+      ["Minutas", "120", "1,50", "180,00"],
+      ["", "", "TOTAL", "430,00"],
+      ["Total", "", "", "430,00"],
+    ]);
+    expect(lines).toEqual([
+      { concept: "Welcome de metacrilato", category: "welcome", quantity: 1, unit_price: 250 },
+      { concept: "Minutas", category: "minutas", quantity: 120, unit_price: 1.5 },
+    ]);
+  });
+});

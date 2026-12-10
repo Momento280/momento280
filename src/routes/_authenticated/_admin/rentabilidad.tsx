@@ -46,7 +46,7 @@ function ProfitabilityPage() {
       : null;
 
   const categoryOf = new Map(data.products.map((p) => [p.id, p.category]));
-  const byCategory = [...marginsByGroup(data.items, data.costs, (i) => (i.product_id ? (categoryOf.get(i.product_id) ?? "otros") : "otros"), { onlyItemsWithCosts: true })].sort(
+  const byCategory = [...marginsByGroup(data.items, data.costs, (i) => i.category ?? (i.product_id ? (categoryOf.get(i.product_id) ?? "otros") : "otros"), { onlyItemsWithCosts: true })].sort(
     (a, b) => b[1].pct - a[1].pct,
   );
 

@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, CalendarHeart } from "lucide-react";
 import { weddingsQuery } from "@/lib/queries";
+import { isPdfPath } from "@/lib/media";
 import { WEDDING_STATUSES, labelOf } from "@/lib/labels";
 import { daysUntil, formatDate } from "@/lib/rules";
 import { EmptyState, MediaImage, PageHeader, Pill } from "@/components/bits";
@@ -33,7 +34,7 @@ function MyWeddings() {
                 params={{ bodaId: w.id }}
                 className="group overflow-hidden rounded-2xl border bg-card shadow-soft transition-colors hover:border-gold"
               >
-                <MediaImage path={w.moodboard[0] ?? null} alt={w.name} className="aspect-[16/10] w-full" />
+                <MediaImage path={w.moodboard.find((p) => !isPdfPath(p)) ?? null} alt={w.name} className="aspect-[16/10] w-full" />
                 <div className="p-5">
                   <Pill tone="gold">{labelOf(WEDDING_STATUSES, w.status)}</Pill>
                   <h2 className="mt-3 text-3xl">{w.name}</h2>

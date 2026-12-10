@@ -27,6 +27,34 @@ export async function uploadImage(folder: string, file: File): Promise<string> {
   return path;
 }
 
+const CONTENT_TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  xls: "application/vnd.ms-excel",
+  csv: "text/csv",
+};
+
+/** Uploads a document keeping its name readable in the stored path, so it can be shown and downloaded under that name. */
+export async function uploadFile(folder: string, file: File): Promise<string> {
+  const ext = (file.name.includes(".") ? (file.name.split(".").pop() ?? "") : "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const base = file.name.replace(/\.[^.]*$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "archivo";
+  const path = `${folder}/${crypto.randomUUID()}__${base}${ext ? `.${ext}` : ""}`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: CONTENT_TYPES[ext] ?? file.type });
+  if (error) throw new Error(error.message);
+  return path;
+}
+
+/** The readable file name kept by `uploadFile`, or a generic one for files stored without it. */
+export function mediaFileName(path: string, fallback = "Documento"): string {
+  const file = path.split("/").pop() ?? "";
+  const named = file.split("__")[1];
+  if (named) return named;
+  const ext = file.includes(".") ? file.split(".").pop() : "";
+  return ext ? `${fallback}.${ext}` : fallback;
+}
+
+export const isPdfPath = (path: string) => /\.pdf$/i.test(path);
+
 export async function copyImage(from: string, toFolder: string): Promise<string> {
   const ext = from.split(".").pop() ?? "jpg";
   const to = `${toFolder}/${crypto.randomUUID()}.${ext}`;

@@ -171,6 +171,7 @@ export type Database = {
       }
       budget_items: {
         Row: {
+          category: string | null
           created_at: string
           description: string | null
           id: string
@@ -182,6 +183,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          category?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -192,6 +194,7 @@ export type Database = {
           wedding_id: string
         }
         Update: {
+          category?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -221,20 +224,29 @@ export type Database = {
       budgets: {
         Row: {
           accepted_at: string | null
+          iva_included: boolean
           sent_at: string | null
+          source_file_name: string | null
+          source_file_path: string | null
           status: string
           wedding_id: string
         }
         ComputedFields: never
         Insert: {
           accepted_at?: string | null
+          iva_included?: boolean
           sent_at?: string | null
+          source_file_name?: string | null
+          source_file_path?: string | null
           status?: string
           wedding_id: string
         }
         Update: {
           accepted_at?: string | null
+          iva_included?: boolean
           sent_at?: string | null
+          source_file_name?: string | null
+          source_file_path?: string | null
           status?: string
           wedding_id?: string
         }
@@ -1057,7 +1069,10 @@ export type Database = {
       can_access_media: { Args: { _name: string }; Returns: boolean }
       can_access_wedding: { Args: { _wedding_id: string }; Returns: boolean }
       can_edit_seating: { Args: { _wedding_id: string }; Returns: boolean }
-      delete_all_guests: { Args: { _wedding_id: string }; Returns: number }
+      delete_all_guests: {
+        Args: { _remove_tables?: boolean; _wedding_id: string }
+        Returns: number
+      }
       delete_wedding: { Args: { _wedding_id: string }; Returns: undefined }
       generate_reminders: {
         Args: Record<PropertyKey, never>
@@ -1069,6 +1084,16 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      import_budget_items: {
+        Args: {
+          _file_name?: string
+          _file_path?: string
+          _replace: boolean
+          _rows: Json
+          _wedding_id: string
+        }
+        Returns: number
       }
       import_guests: {
         Args: { _rows: Json; _wedding_id: string }

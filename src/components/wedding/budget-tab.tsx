@@ -1,15 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Send, Trash2 } from "lucide-react";
+import { FileText, FileUp, Plus, Send, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { budgetQuery, productsQuery } from "@/lib/queries";
 import { BUDGET_STATUSES, labelOf } from "@/lib/labels";
 import { emailNotificationsSoon } from "@/lib/notify-emails";
-import { budgetTotal, formatDateTime, formatEUR } from "@/lib/rules";
+import { downloadMedia, mediaFileName } from "@/lib/media";
+import { budgetTotal, formatDateTime, formatEUR, vatBreakdown } from "@/lib/rules";
 import { EmptyState, Pill, SimpleSelect } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { ImportBudgetDialog } from "@/components/wedding/budget-import";
 
 type Item = Tables<"budget_items">;
 
@@ -22,6 +26,16 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
     return qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] });
   };
   const fail = () => toast.error("No se ha podido guardar el presupuesto.");
+  const [importing, setImporting] = useState(false);
+
+  const setIva = useMutation({
+    mutationFn: async (iva_included: boolean) => {
+      const { error } = await supabase.from("budgets").upsert({ wedding_id: weddingId, iva_included }, { onConflict: "wedding_id" });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] }),
+    onError: fail,
+  });
 
   const addItem = useMutation({
     mutationFn: async (row: { name: string; description: string | null; unit_price: number; product_id: string | null }) => {
@@ -66,7 +80,9 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
 
   if (!data) return <p className="text-sm text-muted-foreground">Cargando presupuesto…</p>;
   const { budget, items } = data;
-  const total = budgetTotal(items);
+  const saved = budget?.iva_included ?? false;
+  const withVat = setIva.isPending ? (setIva.variables ?? saved) : saved;
+  const totals = vatBreakdown(budgetTotal(items), withVat);
 
   return (
     <div className="grid gap-5">
@@ -85,9 +101,28 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
           {budget?.sent_at && <span>Enviado: {formatDateTime(budget.sent_at)}</span>}
           {budget?.accepted_at && <span>Aceptado: {formatDateTime(budget.accepted_at)}</span>}
         </div>
-        <p className="font-display text-3xl" data-testid="budget-total">
-          {formatEUR(total)}
-        </p>
+        <div className="grid justify-items-end gap-1.5">
+          {withVat && (
+            <dl className="grid grid-cols-[auto_auto] gap-x-4 text-right text-sm text-muted-foreground" data-testid="budget-vat">
+              <dt>Subtotal</dt>
+              <dd>{formatEUR(totals.subtotal)}</dd>
+              <dt>IVA (21%)</dt>
+              <dd>{formatEUR(totals.vat)}</dd>
+            </dl>
+          )}
+          <p className="flex items-baseline gap-2">
+            {withVat && <span className="text-sm text-muted-foreground">Total con IVA</span>}
+            <span className="font-display text-3xl" data-testid="budget-total">
+              {formatEUR(totals.total)}
+            </span>
+          </p>
+          {canEdit && (
+            <label className="flex items-center gap-2 text-sm">
+              <Switch aria-label="Incluir IVA (21%)" checked={withVat} disabled={setIva.isPending} onCheckedChange={(on) => setIva.mutate(on)} />
+              Incluir IVA (21%)
+            </label>
+          )}
+        </div>
       </div>
 
       {items.length === 0 ? (
@@ -151,7 +186,32 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
           <Button variant="outline" onClick={() => addItem.mutate({ name: "Nuevo concepto", description: null, unit_price: 0, product_id: null })}>
             <Plus /> Línea libre
           </Button>
+          <Button variant="outline" onClick={() => setImporting(true)}>
+            <FileUp /> Importar presupuesto
+          </Button>
+          {budget?.source_file_path && (
+            <Button
+              variant="ghost"
+              className="min-w-0 text-muted-foreground"
+              onClick={() => {
+                const path = budget.source_file_path;
+                if (path) downloadMedia(path, budget.source_file_name || mediaFileName(path)).catch(() => toast.error("No se ha podido descargar el archivo."));
+              }}
+            >
+              <FileText /> <span className="truncate">Archivo original: {budget.source_file_name || mediaFileName(budget.source_file_path)}</span>
+            </Button>
+          )}
         </div>
+      )}
+      {canEdit && (
+        <ImportBudgetDialog
+          weddingId={weddingId}
+          existingLines={items.length}
+          previousFile={budget?.source_file_path ?? null}
+          open={importing}
+          onOpenChange={setImporting}
+          onDone={() => void refresh()}
+        />
       )}
     </div>
   );

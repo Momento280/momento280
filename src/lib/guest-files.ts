@@ -1,38 +1,45 @@
-import { parseGuestLine, type GuestDraft } from "@/lib/rules";
+import { readGuestLines, readGuestMatrix, type GuestRead } from "@/lib/rules";
 
-/** What an uploaded guest list turned into: a sheet whose columns still need mapping, or guests already read. */
-export type ParsedGuestFile = { kind: "sheet"; headers: string[]; rows: string[][] } | { kind: "list"; guests: GuestDraft[] };
+/** What an uploaded guest list turned into: a sheet whose columns can still be remapped, or guests already read. */
+export type ParsedGuestFile = GuestRead;
 
-const cell = (v: unknown) => (v == null ? "" : String(v).trim());
+const cell = (v: unknown) => (v == null ? "" : String(v));
 
-function sheetFrom(matrix: unknown[][]): ParsedGuestFile {
-  const rows = matrix.map((r) => r.map(cell)).filter((r) => r.some(Boolean));
-  const [headers = [], ...rest] = rows;
-  return { kind: "sheet", headers, rows: rest };
+/** Text of a file saved by Excel or a text editor: UTF-8 when valid, the Windows encoding of older Spanish Excel files otherwise. */
+export async function readTextFile(file: File): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
 }
 
-export function linesToGuests(lines: string[]): GuestDraft[] {
-  return lines.map(parseGuestLine).filter((g): g is GuestDraft => g !== null);
-}
-
-async function readSpreadsheet(file: File, isCsv: boolean): Promise<ParsedGuestFile> {
+/** The cells of every sheet with content in a spreadsheet, first sheet first. */
+export async function readSheetMatrices(file: File): Promise<string[][][]> {
   const XLSX = await import("xlsx");
-  const wb = isCsv ? XLSX.read(await file.text(), { type: "string" }) : XLSX.read(await file.arrayBuffer(), { type: "array" });
-  const ws = wb.Sheets[wb.SheetNames[0] ?? ""];
-  if (!ws) return { kind: "sheet", headers: [], rows: [] };
-  return sheetFrom(XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: false, defval: "" }));
+  const isCsv = /\.(csv|txt)$/i.test(file.name);
+  const wb = isCsv ? XLSX.read(await readTextFile(file), { type: "string", raw: true }) : XLSX.read(await file.arrayBuffer(), { type: "array" });
+  return wb.SheetNames.map((name) => {
+    const ws = wb.Sheets[name];
+    return ws ? XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: false, defval: "" }).map((r) => r.map(cell)) : [];
+  }).filter((m) => m.some((r) => r.some((c) => c.trim())));
+}
+
+async function readSpreadsheet(file: File): Promise<ParsedGuestFile> {
+  const [first = []] = await readSheetMatrices(file);
+  return readGuestMatrix(first);
 }
 
 async function readWord(file: File): Promise<ParsedGuestFile> {
   const mod = await import("mammoth");
   const mammoth = "default" in mod && mod.default ? mod.default : mod;
   const { value } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
-  const doc = new DOMParser().parseFromString(value, "text/html");
-  const table = doc.querySelector("table");
-  if (table) {
-    return sheetFrom(Array.from(table.querySelectorAll("tr")).map((tr) => Array.from(tr.querySelectorAll("td,th")).map((td) => td.textContent ?? "")));
-  }
-  return { kind: "list", guests: linesToGuests(Array.from(doc.querySelectorAll("p,li")).map((e) => e.textContent ?? "")) };
+  const doc = new DOMParser().parseFromString(value.replace(/<br\s*\/?>/gi, "\n"), "text/html");
+  // A table in the document is read like a spreadsheet; several tables are read one after another.
+  const rows = Array.from(doc.querySelectorAll("tr")).map((tr) => Array.from(tr.querySelectorAll("td,th")).map((td) => td.textContent ?? ""));
+  if (rows.length > 0) return readGuestMatrix(rows);
+  return readGuestLines(Array.from(doc.querySelectorAll("p,li")).flatMap((e) => (e.textContent ?? "").split("\n")));
 }
 
 export type GuestFileKind = "sheet" | "word" | "image" | null;
@@ -46,7 +53,7 @@ export function guestFileKind(file: File): GuestFileKind {
 }
 
 export async function readGuestFile(file: File): Promise<ParsedGuestFile> {
-  return guestFileKind(file) === "word" ? readWord(file) : readSpreadsheet(file, file.name.toLowerCase().endsWith(".csv"));
+  return guestFileKind(file) === "word" ? readWord(file) : readSpreadsheet(file);
 }
 
 /** Shrinks a photo so it can be sent for reading. */

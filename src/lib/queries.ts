@@ -126,7 +126,7 @@ export const marginsQuery = queryOptions({
   staleTime: 0,
   queryFn: async () => {
     const [items, costs, products] = await Promise.all([
-      supabase.from("budget_items").select("id, wedding_id, product_id, quantity, unit_price"),
+      supabase.from("budget_items").select("id, wedding_id, product_id, category, quantity, unit_price"),
       supabase.from("budget_item_costs").select("budget_item_id, quantity, unit_price"),
       supabase.from("products").select("id, category"),
     ]);

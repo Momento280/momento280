@@ -12,6 +12,7 @@ import { EmptyState, Field, Pill, SimpleSelect } from "@/components/bits";
 import { ImportGuestsDialog } from "@/components/wedding/seating-import";
 import { MenusDialog } from "@/components/wedding/seating-menus";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,7 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
   const [importing, setImporting] = useState(false);
   const [managing, setManaging] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | "all" | null>(null);
+  const [alsoTables, setAlsoTables] = useState(false);
   const [exportMode, setExportMode] = useState<"mesas" | "alfabetico">("mesas");
   const [exportFormat, setExportFormat] = useState<"xlsx" | "csv">("xlsx");
   const canEdit = canEditSeating(role, weddingDate);
@@ -100,7 +102,7 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
 
   const removeAll = useMutation({
     mutationFn: async () => {
-      const { data: count, error } = await supabase.rpc("delete_all_guests", { _wedding_id: weddingId });
+      const { data: count, error } = await supabase.rpc("delete_all_guests", { _wedding_id: weddingId, _remove_tables: alsoTables });
       if (error) throw new Error(error.message);
       return count;
     },
@@ -215,8 +217,14 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
               </>
             )}
             {canEdit && guests.length > 0 && (
-              <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setRemoving("all")}>
-                <Trash2 /> Eliminar todos
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  setAlsoTables(false);
+                  setRemoving("all");
+                }}
+              >
+                <Trash2 /> Eliminar todos los invitados
               </Button>
             )}
             <Popover onOpenChange={(o) => o && void import("xlsx")}>
@@ -474,9 +482,15 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
             <AlertDialogTitle className="font-display text-2xl">{removing === "all" ? "Eliminar todos los invitados" : "Eliminar invitado"}</AlertDialogTitle>
             <AlertDialogDescription>
               {removing === "all"
-                ? `Se eliminarán los ${guests.length} invitados de esta boda. Las mesas y los menús se conservan. Esta acción no se puede deshacer.`
+                ? `¿Estás seguro de que quieres eliminar todos los invitados de esta boda (${guests.length})? Esta acción no se puede deshacer.`
                 : `¿Quieres eliminar a ${removing?.name ?? ""} de la lista de invitados?`}
             </AlertDialogDescription>
+            {removing === "all" && tables.length > 0 && (
+              <label className="flex items-center gap-2 pt-1 text-sm">
+                <Checkbox checked={alsoTables} onCheckedChange={(c) => setAlsoTables(c === true)} />
+                Eliminar también las {tables.length} mesas (si no, se conservan vacías)
+              </label>
+            )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
