@@ -12,6 +12,7 @@ import { EmptyState, Field, Pill, SimpleSelect } from "@/components/bits";
 import { ImportGuestsDialog } from "@/components/wedding/seating-import";
 import { MenusDialog } from "@/components/wedding/seating-menus";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -29,6 +30,7 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
   const [search, setSearch] = useState("");
   const [importing, setImporting] = useState(false);
   const [managing, setManaging] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | "all" | null>(null);
   const [exportMode, setExportMode] = useState<"mesas" | "alfabetico">("mesas");
   const [exportFormat, setExportFormat] = useState<"xlsx" | "csv">("xlsx");
   const canEdit = canEditSeating(role, weddingDate);
@@ -96,6 +98,19 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
     onError: fail,
   });
 
+  const removeAll = useMutation({
+    mutationFn: async () => {
+      const { data: count, error } = await supabase.rpc("delete_all_guests", { _wedding_id: weddingId });
+      if (error) throw new Error(error.message);
+      return count;
+    },
+    onSuccess: (count) => {
+      toast.success(`${count} invitados eliminados.`);
+      void refresh();
+    },
+    onError: () => toast.error("No se han podido eliminar los invitados."),
+  });
+
   if (!data) return <p className="text-sm text-muted-foreground">Cargando seating…</p>;
   const { tables, guests, changes, menus, allergens } = data;
   const menuName = (g: Guest) => menus.find((m) => m.id === g.menu_id)?.name ?? "Sin menú";
@@ -143,13 +158,18 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
         {pills(g)}
       </>
     );
-    const cls = "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 py-1.5 text-left text-sm";
+    const cls = "grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-1 py-1.5 text-left text-sm";
     return (
       <li key={g.id} className="border-b border-border/60 last:border-0" title={g.notes ?? undefined}>
         {canEdit ? (
-          <button type="button" className={`${cls} rounded hover:bg-accent`} onClick={() => edit(g)}>
-            {inner}
-          </button>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
+            <button type="button" className={`${cls} rounded hover:bg-accent`} onClick={() => edit(g)}>
+              {inner}
+            </button>
+            <Button variant="ghost" size="icon" className="size-7 text-muted-foreground hover:text-destructive" aria-label={`Eliminar a ${g.full_name}`} onClick={() => setRemoving({ id: g.id, name: g.full_name })}>
+              <Trash2 />
+            </Button>
+          </div>
         ) : (
           <div className={cls}>{inner}</div>
         )}
@@ -193,6 +213,11 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
                   <UserPlus /> Añadir invitado
                 </Button>
               </>
+            )}
+            {canEdit && guests.length > 0 && (
+              <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setRemoving("all")}>
+                <Trash2 /> Eliminar todos
+              </Button>
             )}
             <Popover onOpenChange={(o) => o && void import("xlsx")}>
               <PopoverTrigger asChild>
@@ -288,6 +313,7 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
                 <th className="px-4 py-2.5 font-normal">Mesa</th>
                 <th className="px-4 py-2.5 font-normal">Menú</th>
                 <th className="px-4 py-2.5 font-normal">Alergias</th>
+                {canEdit && <th className="w-10" />}
               </tr>
             </thead>
             <tbody>
@@ -297,11 +323,27 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
                   <td className="px-4 py-2 text-muted-foreground">{tableName(g) ?? "Sin mesa"}</td>
                   <td className="px-4 py-2">{menuName(g)}</td>
                   <td className="px-4 py-2">{allergyNames(g).join(", ") || "—"}</td>
+                  {canEdit && (
+                    <td className="px-2 py-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-muted-foreground hover:text-destructive"
+                        aria-label={`Eliminar a ${g.full_name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRemoving({ id: g.id, name: g.full_name });
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </td>
+                  )}
                 </tr>
               ))}
               {sorted.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
                     Ningún invitado coincide con la búsqueda.
                   </td>
                 </tr>
@@ -425,6 +467,31 @@ export function SeatingSection({ weddingId, weddingDate, weddingName, role, show
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={removing !== null} onOpenChange={(o) => !o && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-2xl">{removing === "all" ? "Eliminar todos los invitados" : "Eliminar invitado"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {removing === "all"
+                ? `Se eliminarán los ${guests.length} invitados de esta boda. Las mesas y los menús se conservan. Esta acción no se puede deshacer.`
+                : `¿Quieres eliminar a ${removing?.name ?? ""} de la lista de invitados?`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (removing === "all") removeAll.mutate();
+                else if (removing) removeGuest.mutate(removing.id);
+              }}
+            >
+              {removing === "all" ? "Eliminar todos" : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {canEdit && (
         <>

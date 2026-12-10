@@ -46,3 +46,11 @@ export async function downloadMedia(path: string, filename: string): Promise<voi
   if (error || !data) throw new Error(error?.message ?? "No se ha podido descargar");
   window.location.assign(data.signedUrl);
 }
+
+/** Every file path stored under a folder, subfolders included. */
+export async function listFolder(folder: string): Promise<string[]> {
+  const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
+  if (error) throw new Error(error.message);
+  const nested = await Promise.all(data.map((item) => (item.id ? [`${folder}/${item.name}`] : listFolder(`${folder}/${item.name}`))));
+  return nested.flat();
+}

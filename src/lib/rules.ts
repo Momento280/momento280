@@ -324,3 +324,15 @@ export function notificationTab(type: string): string {
   if (type === "deadline") return "timeline";
   return "resumen";
 }
+
+/** Deleting a wedding needs its name typed back; spaces around and upper/lower case are forgiven. */
+export function deletionConfirmed(typed: string, name: string): boolean {
+  const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+  return norm(name) !== "" && norm(typed) === norm(name);
+}
+
+/** A stored day (YYYY-MM-DD) as that same day in the viewer's calendar, whatever their timezone. */
+export function localDay(date: string): Date {
+  const [y = 1970, m = 1, d = 1] = date.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}

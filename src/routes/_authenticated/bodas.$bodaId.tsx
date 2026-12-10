@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, CalendarHeart, Users } from "lucide-react";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, CalendarHeart, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { meQuery, usersQuery, weddingClientsQuery, weddingNotesQuery, weddingQuery, type Wedding } from "@/lib/queries";
 import { WEDDING_STATUSES, labelOf } from "@/lib/labels";
-import { daysUntil, formatDate } from "@/lib/rules";
+import { daysUntil, deletionConfirmed, formatDate } from "@/lib/rules";
+import { listFolder, removeImages } from "@/lib/media";
 import { Field, Pill, SimpleSelect } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { BudgetTab } from "@/components/wedding/budget-tab";
@@ -22,6 +23,7 @@ import { SuppliersTab } from "@/components/wedding/suppliers-tab";
 import { TimelineSection } from "@/components/wedding/timeline-section";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -248,6 +250,8 @@ function AdminPanel({ wedding }: { wedding: Wedding }) {
         <p className="mb-3 text-xs text-muted-foreground">Solo visibles para el equipo de Momento280.</p>
         <NotesEditor key={notes?.notes ?? "empty"} initial={notes?.notes ?? ""} onSave={(t) => saveNotes.mutate(t)} />
       </section>
+
+      <DeleteWedding wedding={wedding} />
     </div>
   );
 }
@@ -263,5 +267,65 @@ function NotesEditor({ initial, onSave }: { initial: string; onSave: (t: string)
         </Button>
       </div>
     </div>
+  );
+}
+
+function DeleteWedding({ wedding }: { wedding: Wedding }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const remove = useMutation({
+    mutationFn: async () => {
+      const files = await listFolder(`weddings/${wedding.id}`).catch(() => []);
+      const { error } = await supabase.rpc("delete_wedding", { _wedding_id: wedding.id });
+      if (error) throw new Error(error.message);
+      await removeImages(files).catch(() => undefined);
+    },
+    onSuccess: async () => {
+      toast.success(`Boda de ${wedding.name} eliminada.`);
+      await navigate({ to: "/bodas" });
+      qc.removeQueries({ queryKey: ["weddings", wedding.id] });
+      void qc.invalidateQueries();
+    },
+    onError: () => toast.error("No se ha podido eliminar la boda."),
+  });
+
+  return (
+    <section className="rounded-xl border border-destructive/30 bg-card p-5 shadow-soft">
+      <h2 className="mb-1 text-2xl">Eliminar boda</h2>
+      <p className="mb-3 text-sm text-muted-foreground">Borra la boda y todo lo que contiene. No se puede deshacer.</p>
+      <Button variant="destructive" onClick={() => setOpen(true)}>
+        <Trash2 /> Eliminar boda
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={(o) => {
+          if (remove.isPending) return;
+          setOpen(o);
+          setTyped("");
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">Eliminar boda</DialogTitle>
+            <DialogDescription>
+              ¿Estás seguro de que quieres eliminar la boda de {wedding.name}? Se eliminarán también todos los datos asociados: presupuesto, diseños, invitados, seating, costes y notificaciones. Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <Field label={`Escribe «${wedding.name}» para confirmar`}>
+            <Input aria-label="Nombre de la boda para confirmar" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </Field>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" disabled={remove.isPending} onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+            <Button variant="destructive" disabled={!deletionConfirmed(typed, wedding.name) || remove.isPending} onClick={() => remove.mutate()}>
+              <Trash2 /> Eliminar definitivamente
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }

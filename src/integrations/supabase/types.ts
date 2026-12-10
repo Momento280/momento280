@@ -1057,6 +1057,8 @@ export type Database = {
       can_access_media: { Args: { _name: string }; Returns: boolean }
       can_access_wedding: { Args: { _wedding_id: string }; Returns: boolean }
       can_edit_seating: { Args: { _wedding_id: string }; Returns: boolean }
+      delete_all_guests: { Args: { _wedding_id: string }; Returns: number }
+      delete_wedding: { Args: { _wedding_id: string }; Returns: undefined }
       generate_reminders: {
         Args: Record<PropertyKey, never>
         Returns: undefined

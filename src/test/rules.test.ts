@@ -214,3 +214,22 @@ describe("appointment reminders", () => {
     expect(appointmentReminderDue("2027-03-10T17:00:00Z", at9)).toBe(false);
   });
 });
+
+import { deletionConfirmed, localDay } from "@/lib/rules";
+
+describe("deleting a wedding", () => {
+  it("needs the wedding's name typed back", () => {
+    expect(deletionConfirmed("Irene & Dani", "Irene & Dani")).toBe(true);
+    expect(deletionConfirmed("  irene &  dani ", "Irene & Dani")).toBe(true);
+    expect(deletionConfirmed("Irene", "Irene & Dani")).toBe(false);
+    expect(deletionConfirmed("", "Irene & Dani")).toBe(false);
+    expect(deletionConfirmed("", "")).toBe(false);
+  });
+});
+
+describe("weddings in the calendar", () => {
+  it("places a wedding on its own day", () => {
+    const d = localDay("2027-06-12");
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2027, 5, 12, 0]);
+  });
+});

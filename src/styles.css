@@ -223,4 +223,5 @@
 .m280-calendar .rbc-off-range-bg { background-color: var(--muted); }
 .m280-calendar .rbc-today { background-color: var(--gold-soft); }
 .m280-calendar .rbc-event { border-radius: 0.375rem; padding: 1px 6px; font-size: 0.75rem; }
+.m280-calendar .rbc-event.m280-wedding-event { background-color: var(--gold); color: var(--gold-foreground); border: 1px solid var(--gold-deep); }
 .m280-calendar .rbc-show-more { color: var(--gold-deep); background: transparent; }

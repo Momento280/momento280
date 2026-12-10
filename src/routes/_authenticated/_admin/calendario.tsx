@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { format, getDay, parse, startOfWeek } from "date-fns";
 import { es } from "date-fns/locale";
-import { Plus, Trash2 } from "lucide-react";
+import { Gem, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Calendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { localDay } from "@/lib/rules";
 import { allWeddingClientsQuery, appointmentsQuery, meQuery, usersQuery, weddingsQuery } from "@/lib/queries";
 import { APPOINTMENT_COLORS, APPOINTMENT_TYPES, ROLE_LABELS, labelOf } from "@/lib/labels";
 import { Field, PageHeader, SimpleSelect } from "@/components/bits";
@@ -22,7 +23,16 @@ import { Textarea } from "@/components/ui/textarea";
 type Appointment = Tables<"appointments">;
 type Attendee = { user_id: string; name: string; email: string; role: string };
 type Draft = { id: string | null; title: string; type: string; start: string; end: string; location: string; wedding: string; attendees: string[]; description: string };
-type CalEvent = { title: string; start: Date; end: Date; resource: Appointment };
+type CalEvent = { title: string; start: Date; end: Date; allDay: boolean; resource: { appointment: Appointment } | { weddingId: string } };
+
+function EventLabel({ event }: { event: CalEvent }) {
+  if (!("weddingId" in event.resource)) return <>{event.title}</>;
+  return (
+    <span className="flex items-center gap-1 font-medium">
+      <Gem className="size-3 shrink-0" aria-hidden /> <span className="truncate">Boda · {event.title}</span>
+    </span>
+  );
+}
 
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (d: Date) => startOfWeek(d, { locale: es }), getDay, locales: { es } });
 const toInput = (d: Date) => format(d, "yyyy-MM-dd'T'HH:mm");
@@ -42,6 +52,7 @@ export const Route = createFileRoute("/_authenticated/_admin/calendario")({
 
 function CalendarPage() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { data: appointments } = useSuspenseQuery(appointmentsQuery);
   const { data: weddings } = useSuspenseQuery(weddingsQuery);
   const { data: users = [] } = useQuery(usersQuery);
@@ -51,7 +62,13 @@ function CalendarPage() {
   const [date, setDate] = useState(() => new Date());
   const [draft, setDraft] = useState<Draft | null>(null);
 
-  const events = useMemo<CalEvent[]>(() => appointments.map((a) => ({ title: a.title, start: new Date(a.start_at), end: new Date(a.end_at), resource: a })), [appointments]);
+  const events = useMemo<CalEvent[]>(
+    () => [
+      ...weddings.map((w) => ({ title: w.name, start: localDay(w.wedding_date), end: localDay(w.wedding_date), allDay: true, resource: { weddingId: w.id } })),
+      ...appointments.map((a) => ({ title: a.title, start: new Date(a.start_at), end: new Date(a.end_at), allDay: false, resource: { appointment: a } })),
+    ],
+    [appointments, weddings],
+  );
   const activeWeddings = weddings.filter((w) => w.status !== "entregado" || w.id === draft?.wedding);
   const wedding = weddings.find((w) => w.id === draft?.wedding);
   const candidates = wedding ? users.filter((u) => u.id === wedding.planner_id || clients.some((c) => c.wedding_id === wedding.id && c.user_id === u.id)) : [];
@@ -121,6 +138,9 @@ function CalendarPage() {
             <span className="size-2.5 rounded-full" style={{ backgroundColor: APPOINTMENT_COLORS[t.value] }} /> {t.label}
           </li>
         ))}
+        <li className="flex items-center gap-1.5">
+          <Gem className="size-3.5 text-gold-deep" aria-hidden /> Boda
+        </li>
       </ul>
       <div className="m280-calendar rounded-xl border bg-card p-3 shadow-soft sm:p-4">
         <Calendar<CalEvent>
@@ -137,8 +157,14 @@ function CalendarPage() {
           popup
           style={{ height: "72vh", minHeight: 520 }}
           onSelectSlot={(slot) => open(slot.start, slot.end)}
-          onSelectEvent={(e) => edit(e.resource)}
-          eventPropGetter={(e) => ({ style: { backgroundColor: APPOINTMENT_COLORS[e.resource.appointment_type] ?? "#8a8a8a", borderColor: "transparent" } })}
+          allDayAccessor="allDay"
+          components={{ event: EventLabel }}
+          onSelectEvent={(e) => ("weddingId" in e.resource ? void navigate({ to: "/bodas/$bodaId", params: { bodaId: e.resource.weddingId } }) : edit(e.resource.appointment))}
+          eventPropGetter={(e) =>
+            "weddingId" in e.resource
+              ? { className: "m280-wedding-event" }
+              : { style: { backgroundColor: APPOINTMENT_COLORS[e.resource.appointment.appointment_type] ?? "#8a8a8a", borderColor: "transparent" } }
+          }
         />
       </div>
 
