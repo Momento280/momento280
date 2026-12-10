@@ -50,8 +50,8 @@ use the editor.
 - Documents that must keep their name are stored with `uploadFile` (`<uuid>__<name>`) and shown with `mediaFileName`; a moodboard entry can be a PDF (`isPdfPath`), so covers use the first image.
 - The calendar shows weddings as all-day events built from `weddings.wedding_date` (`localDay`), not stored as appointments.
 - Appointments are admin-managed (`/calendario`); their reminder emails are sent by the daily job via `sendAppointmentReminders`, on the day before in Spanish time.
-- Budget lines are ordered by `position` (insert trigger; reordered only via the `reorder_budget_items` / `reorder_prospect_items` RPCs) and edited in `src/components/budget-lines.tsx`. Why: one order for every role and the PDF.
-- `budget_items.rejected` changes only via the `set_budget_item_rejected` RPC (planner or couple; a trigger refuses the team); `budgetTotal`, `budgetSections` and `marginsByGroup` skip rejected lines. Why: striking is the client's decision and totals must agree.
-- The budget PDF is built in the browser by `src/lib/budget-pdf.ts` from `budgetSections`. Why: every role downloads it under RLS.
-- Prospects (`prospects`, `prospect_budget_items`) are admin-only (`_admin/prospeccion*`) and become weddings only via the `convert_prospect_to_wedding` RPC. Why: creating, copying lines and linking happen together.
+- Budget lines are ordered by `position` (insert trigger; reordered only via the `reorder_budget_items` / `reorder_prospect_items` RPCs) (UI: `src/components/budget-lines.tsx`). Why: one order everywhere.
+- `budget_items.rejected` changes only via the `set_budget_item_rejected` RPC (planner or couple; a trigger refuses the team); `budgetTotal`, `budgetSections` and `marginsByGroup` skip rejected lines. Why: the client decides; totals must agree.
+- The budget PDF is built in the browser by `src/lib/budget-pdf.ts` from `budgetSections`. Why: all roles, under RLS.
+- Prospects (`prospects`, `prospect_budget_items`) are admin-only (`_admin/prospeccion*`) and become weddings only via the `convert_prospect_to_wedding` RPC. Why: one atomic step.
 - Links in emails use `APP_URL` in `src/lib/notification-emails.server.ts`. Why: emails are sent from jobs with no request to take the address from.
