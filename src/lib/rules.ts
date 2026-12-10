@@ -25,8 +25,16 @@ export function isStaleLead(
   return daysWithoutActivity(lead, now) > STALE_AFTER_DAYS;
 }
 
-export function budgetTotal(items: { quantity: number; unit_price: number }[]): number {
-  const cents = items.reduce((sum, i) => sum + Math.round(i.quantity * i.unit_price * 100), 0);
+type BudgetLine = { quantity: number; unit_price: number; rejected?: boolean | null };
+
+/** What a budget line costs, whether or not the client has struck it out. */
+export function lineTotal(i: { quantity: number; unit_price: number }): number {
+  return Math.round(i.quantity * i.unit_price * 100) / 100;
+}
+
+/** Total of a budget. Lines the client struck out ("descartadas") do not count. */
+export function budgetTotal(items: BudgetLine[]): number {
+  const cents = items.reduce((sum, i) => (i.rejected ? sum : sum + Math.round(i.quantity * i.unit_price * 100)), 0);
   return cents / 100;
 }
 
@@ -127,12 +135,13 @@ export function marginOf(pvp: number, cost: number): Margin {
   return { pvp, cost, margin: marginEur(pvp, cost), pct: marginPct(pvp, cost) };
 }
 
-type MarginItem = { id: string; quantity: number; unit_price: number };
+type MarginItem = { id: string; quantity: number; unit_price: number; rejected?: boolean | null };
 type MarginCost = { budget_item_id: string; quantity: number; unit_price: number };
 
 /**
  * Margin of each group of budget lines (a wedding, a product type…).
  * A group with no costs recorded is left out: its margin is unknown, not 100 %.
+ * Lines the client struck out are left out with their costs: they will not be produced.
  */
 export function marginsByGroup<T extends MarginItem>(
   items: T[],
@@ -144,6 +153,7 @@ export function marginsByGroup<T extends MarginItem>(
   for (const c of costs) costsByItem.set(c.budget_item_id, [...(costsByItem.get(c.budget_item_id) ?? []), c]);
   const groups = new Map<string, { items: T[]; costs: MarginCost[] }>();
   for (const item of items) {
+    if (item.rejected) continue;
     const itemCosts = costsByItem.get(item.id) ?? [];
     if (opts.onlyItemsWithCosts && itemCosts.length === 0) continue;
     const key = groupOf(item);
@@ -678,4 +688,55 @@ export function readBudgetMatrix(matrix: string[][]): BudgetDraft[] {
   return data
     .map((row) => budgetLineFrom({ concept: at(row, "concept"), quantity: num(row, "quantity"), unit_price: num(row, "unit_price"), total: num(row, "total") }))
     .filter((l): l is BudgetDraft => l !== null);
+}
+
+/* ---------- Budget document: lines grouped by category ---------- */
+
+export type BudgetSection<T> = { category: string; items: T[]; subtotal: number };
+
+/**
+ * Budget lines grouped by category for the PDF. Lines keep the order given (their position);
+ * categories appear in the order of their first line. Struck-out lines stay listed but add nothing.
+ */
+export function budgetSections<T extends BudgetLine & { category: string | null }>(items: T[]): BudgetSection<T>[] {
+  const sections: BudgetSection<T>[] = [];
+  for (const item of items) {
+    const category = item.category ?? "otros";
+    let section = sections.find((s) => s.category === category);
+    if (!section) {
+      section = { category, items: [], subtotal: 0 };
+      sections.push(section);
+    }
+    section.items.push(item);
+  }
+  for (const s of sections) s.subtotal = budgetTotal(s.items);
+  return sections;
+}
+
+/* ---------- Planner's weddings ---------- */
+
+/** Nearest wedding first: upcoming ones by date, then the ones already held, most recent first. */
+export function sortByNearestDate<T extends { wedding_date: string }>(weddings: T[], now: Date = new Date()): T[] {
+  const upcoming = weddings.filter((w) => daysUntil(w.wedding_date, now) >= 0).sort((a, b) => a.wedding_date.localeCompare(b.wedding_date));
+  const past = weddings.filter((w) => daysUntil(w.wedding_date, now) < 0).sort((a, b) => b.wedding_date.localeCompare(a.wedding_date));
+  return [...upcoming, ...past];
+}
+
+/* ---------- Prospects ---------- */
+
+/** A prospect waiting for a reply needs a follow-up after more than this many days in the same status. */
+export const PROSPECT_FOLLOWUP_DAYS = 7;
+
+type ProspectLike = { status: string; status_changed_at: string };
+
+/** Waiting on the client (budget sent or in follow-up) for more than 7 days. */
+export function prospectNeedsFollowup(p: ProspectLike, now: Date = new Date()): boolean {
+  if (p.status !== "presupuesto_enviado" && p.status !== "seguimiento") return false;
+  return daysSince(p.status_changed_at, now) > PROSPECT_FOLLOWUP_DAYS;
+}
+
+/** Accepted prospects over all prospects, as a percentage; null when there are none. */
+export function conversionRate(prospects: { status: string }[]): number | null {
+  if (prospects.length === 0) return null;
+  return (prospects.filter((p) => p.status === "aceptado").length / prospects.length) * 100;
 }

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarDays, BookOpen, Heart, Inbox, LogOut, Mail, Menu, TrendingUp, Truck, Users } from "lucide-react";
+import { CalendarDays, BookOpen, Heart, Inbox, LogOut, Mail, Menu, Target, TrendingUp, Truck, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Me } from "@/lib/queries";
@@ -20,6 +20,9 @@ function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="grid gap-1" aria-label="Principal">
       <Link to="/leads" {...props}>
         <Inbox className="size-4" /> Leads
+      </Link>
+      <Link to="/prospeccion" {...props}>
+        <Target className="size-4" /> Prospección
       </Link>
       <Link to="/bodas" {...props}>
         <Heart className="size-4" /> Bodas

@@ -100,7 +100,7 @@ export const budgetQuery = (id: string) =>
     queryFn: async () => {
       const [budget, items] = await Promise.all([
         supabase.from("budgets").select("*").eq("wedding_id", id).maybeSingle(),
-        supabase.from("budget_items").select("*").eq("wedding_id", id).order("created_at"),
+        supabase.from("budget_items").select("*").eq("wedding_id", id).order("position").order("created_at"),
       ]);
       return { budget: maybe<Tables<"budgets">>(budget), items: must(items) };
     },
@@ -126,7 +126,7 @@ export const marginsQuery = queryOptions({
   staleTime: 0,
   queryFn: async () => {
     const [items, costs, products] = await Promise.all([
-      supabase.from("budget_items").select("id, wedding_id, product_id, category, quantity, unit_price"),
+      supabase.from("budget_items").select("id, wedding_id, product_id, category, quantity, unit_price, rejected"),
       supabase.from("budget_item_costs").select("budget_item_id, quantity, unit_price"),
       supabase.from("products").select("id, category"),
     ]);
@@ -228,3 +228,31 @@ export const allWeddingClientsQuery = queryOptions({
   queryKey: ["weddings", "all-clients"],
   queryFn: async () => must(await supabase.from("wedding_clients").select("wedding_id, user_id")),
 });
+
+export type Prospect = Tables<"prospects">;
+
+/** Potential clients and their budget lines (amounts only), for the list and its summary. Team only. */
+export const prospectsQuery = queryOptions({
+  queryKey: ["prospects"],
+  queryFn: async () => {
+    const [prospects, items] = await Promise.all([
+      supabase.from("prospects").select("*").order("created_at", { ascending: false }),
+      supabase.from("prospect_budget_items").select("prospect_id, quantity, unit_price"),
+    ]);
+    return { prospects: must(prospects), items: must(items) };
+  },
+});
+
+export const prospectQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["prospects", id],
+    queryFn: async () => {
+      const [prospect, items] = await Promise.all([
+        supabase.from("prospects").select("*").eq("id", id).maybeSingle(),
+        supabase.from("prospect_budget_items").select("*").eq("prospect_id", id).order("position").order("created_at"),
+      ]);
+      const p = maybe<Prospect>(prospect);
+      if (!p) return null;
+      return { prospect: p, items: must(items) };
+    },
+  });

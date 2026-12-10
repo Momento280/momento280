@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, FileUp, Plus, Send, Trash2 } from "lucide-react";
+import { Download, FileText, FileUp, Plus, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,16 +8,29 @@ import { budgetQuery, productsQuery } from "@/lib/queries";
 import { BUDGET_STATUSES, labelOf } from "@/lib/labels";
 import { emailNotificationsSoon } from "@/lib/notify-emails";
 import { downloadMedia, mediaFileName } from "@/lib/media";
+import { budgetPdfName, downloadBudgetPdf } from "@/lib/budget-pdf";
 import { budgetTotal, formatDateTime, formatEUR, vatBreakdown } from "@/lib/rules";
 import { EmptyState, Pill, SimpleSelect } from "@/components/bits";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { BudgetLines } from "@/components/budget-lines";
 import { Switch } from "@/components/ui/switch";
 import { ImportBudgetDialog } from "@/components/wedding/budget-import";
 
 type Item = Tables<"budget_items">;
 
-export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: boolean }) {
+export function BudgetTab({
+  weddingId,
+  wedding,
+  canEdit,
+  canStrike,
+}: {
+  weddingId: string;
+  /** Shown at the top of the downloaded PDF. */
+  wedding: { name: string; wedding_date: string };
+  canEdit: boolean;
+  /** Planner and couple may strike lines out; the team only sees which ones. */
+  canStrike: boolean;
+}) {
   const qc = useQueryClient();
   const { data } = useQuery(budgetQuery(weddingId));
   const { data: products = [] } = useQuery({ ...productsQuery, enabled: canEdit });
@@ -38,7 +51,7 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
   });
 
   const addItem = useMutation({
-    mutationFn: async (row: { name: string; description: string | null; unit_price: number; product_id: string | null }) => {
+    mutationFn: async (row: { name: string; description: string | null; unit_price: number; product_id: string | null; category: string | null }) => {
       const { error } = await supabase.from("budget_items").insert({ ...row, wedding_id: weddingId, quantity: 1 });
       if (error) throw new Error(error.message);
     },
@@ -60,6 +73,29 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
     },
     onSuccess: refresh,
     onError: fail,
+  });
+  const reorder = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { error } = await supabase.rpc("reorder_budget_items", { _wedding_id: weddingId, _ids: ids });
+      if (error) throw new Error(error.message);
+    },
+    onError: () => toast.error("No se ha podido guardar el orden."),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] }),
+  });
+  const strike = useMutation({
+    mutationFn: async (p: { id: string; rejected: boolean }) => {
+      const { error } = await supabase.rpc("set_budget_item_rejected", { _item_id: p.id, _rejected: p.rejected });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] }),
+    onError: () => toast.error("No se ha podido cambiar la línea."),
+  });
+  const pdf = useMutation({
+    mutationFn: async () => {
+      if (!data) return;
+      await downloadBudgetPdf({ title: wedding.name, date: wedding.wedding_date, items: data.items, withVat: data.budget?.iva_included ?? false, filename: budgetPdfName(wedding.name) });
+    },
+    onError: () => toast.error("No se ha podido generar el PDF."),
   });
   const setStatus = useMutation({
     mutationFn: async (status: string) => {
@@ -100,6 +136,9 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
           )}
           {budget?.sent_at && <span>Enviado: {formatDateTime(budget.sent_at)}</span>}
           {budget?.accepted_at && <span>Aceptado: {formatDateTime(budget.accepted_at)}</span>}
+          <Button variant="outline" disabled={items.length === 0 || pdf.isPending} onClick={() => pdf.mutate()}>
+            <Download /> Descargar PDF
+          </Button>
         </div>
         <div className="grid justify-items-end gap-1.5">
           {withVat && (
@@ -125,49 +164,23 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
         </div>
       </div>
 
+      {canStrike && items.length > 0 && (
+        <p className="text-sm text-muted-foreground">Si no queréis alguna línea, pulsad «Descartar»: quedará tachada y dejará de sumar en el total. Podéis recuperarla cuando queráis.</p>
+      )}
+      {canEdit && items.some((i) => i.rejected) && (
+        <p className="text-sm text-muted-foreground">Las líneas tachadas las ha descartado la planner o los novios: no suman en el total y solo ellos pueden recuperarlas.</p>
+      )}
       {items.length === 0 ? (
         <EmptyState title="Presupuesto vacío" hint={canEdit ? "Añade productos del catálogo o una línea libre." : "Todavía no hay conceptos."} />
       ) : (
-        <ul className="grid gap-2">
-          {items.map((i) => (
-            <li key={i.id} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_7rem_auto] sm:items-center">
-              {canEdit ? (
-                <div className="grid min-w-0 gap-1.5">
-                  <Input aria-label="Concepto" defaultValue={i.name} onBlur={(e) => e.target.value.trim() && e.target.value !== i.name && updateItem.mutate({ id: i.id, patch: { name: e.target.value.trim() } })} />
-                  <Input
-                    aria-label="Descripción"
-                    className="h-8 text-sm text-muted-foreground"
-                    placeholder="Descripción"
-                    defaultValue={i.description ?? ""}
-                    onBlur={(e) => e.target.value !== (i.description ?? "") && updateItem.mutate({ id: i.id, patch: { description: e.target.value || null } })}
-                  />
-                </div>
-              ) : (
-                <div className="min-w-0">
-                  <p className="font-medium">{i.name}</p>
-                  {i.description && <p className="text-sm text-muted-foreground">{i.description}</p>}
-                </div>
-              )}
-              {canEdit ? (
-                <>
-                  <Input aria-label="Cantidad" type="number" min={1} defaultValue={i.quantity} onBlur={(e) => Number(e.target.value) !== i.quantity && updateItem.mutate({ id: i.id, patch: { quantity: Math.max(1, Number(e.target.value) || 1) } })} />
-                  <Input aria-label="Precio unitario" type="number" min={0} step="0.01" defaultValue={i.unit_price} onBlur={(e) => Number(e.target.value) !== i.unit_price && updateItem.mutate({ id: i.id, patch: { unit_price: Math.max(0, Number(e.target.value) || 0) } })} />
-                </>
-              ) : (
-                <>
-                  <p className="text-sm text-muted-foreground">× {i.quantity}</p>
-                  <p className="text-sm text-muted-foreground">{formatEUR(i.unit_price)}</p>
-                </>
-              )}
-              <p className="font-medium sm:text-right">{formatEUR(budgetTotal([i]))}</p>
-              {canEdit && (
-                <Button variant="ghost" size="icon" aria-label={`Quitar ${i.name}`} onClick={() => removeItem.mutate(i.id)}>
-                  <Trash2 />
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <BudgetLines
+          items={items}
+          editable={canEdit}
+          onUpdate={(id, patch) => updateItem.mutate({ id, patch })}
+          onRemove={(id) => removeItem.mutate(id)}
+          onReorder={(ids) => reorder.mutate(ids)}
+          {...(canStrike ? { onStrike: (id: string, rejected: boolean) => strike.mutate({ id, rejected }) } : {})}
+        />
       )}
 
       {canEdit && (
@@ -179,11 +192,11 @@ export function BudgetTab({ weddingId, canEdit }: { weddingId: string; canEdit: 
             placeholder="Añadir del catálogo…"
             onChange={(id) => {
               const p = products.find((x) => x.id === id);
-              if (p) addItem.mutate({ name: p.name, description: p.description, unit_price: p.base_price, product_id: p.id });
+              if (p) addItem.mutate({ name: p.name, description: p.description, unit_price: p.base_price, product_id: p.id, category: p.category });
             }}
             options={products.map((p) => ({ value: p.id, label: `${p.name} · ${formatEUR(p.base_price)}` }))}
           />
-          <Button variant="outline" onClick={() => addItem.mutate({ name: "Nuevo concepto", description: null, unit_price: 0, product_id: null })}>
+          <Button variant="outline" onClick={() => addItem.mutate({ name: "Nuevo concepto", description: null, unit_price: 0, product_id: null, category: null })}>
             <Plus /> Línea libre
           </Button>
           <Button variant="outline" onClick={() => setImporting(true)}>

@@ -27,6 +27,8 @@ import { Route as AuthenticatedBodasBodaIdRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAdminBodasIndexRouteImport } from './routes/_authenticated/_admin/bodas.index'
 import { Route as AuthenticatedAdminLeadsIndexRouteImport } from './routes/_authenticated/_admin/leads.index'
 import { Route as AuthenticatedAdminLeadsLeadIdRouteImport } from './routes/_authenticated/_admin/leads.$leadId'
+import { Route as AuthenticatedAdminProspeccionIndexRouteImport } from './routes/_authenticated/_admin/prospeccion.index'
+import { Route as AuthenticatedAdminProspeccionProspectIdRouteImport } from './routes/_authenticated/_admin/prospeccion.$prospectId'
 import { Route as ApiPublicJobsLeadRemindersRouteImport } from './routes/api/public/jobs/lead-reminders'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
@@ -128,6 +130,18 @@ const AuthenticatedAdminLeadsLeadIdRoute =
     path: '/leads/$leadId',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminProspeccionIndexRoute =
+  AuthenticatedAdminProspeccionIndexRouteImport.update({
+    id: '/prospeccion/',
+    path: '/prospeccion/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminProspeccionProspectIdRoute =
+  AuthenticatedAdminProspeccionProspectIdRouteImport.update({
+    id: '/prospeccion/$prospectId',
+    path: '/prospeccion/$prospectId',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const ApiPublicJobsLeadRemindersRoute =
   ApiPublicJobsLeadRemindersRouteImport.update({
     id: '/api/public/jobs/lead-reminders',
@@ -156,10 +170,12 @@ export interface FileRoutesByFullPath {
   '/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/prospeccion/$prospectId': typeof AuthenticatedAdminProspeccionProspectIdRoute
   '/api/public/jobs/lead-reminders': typeof ApiPublicJobsLeadRemindersRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/bodas/': typeof AuthenticatedAdminBodasIndexRoute
   '/leads/': typeof AuthenticatedAdminLeadsIndexRoute
+  '/prospeccion/': typeof AuthenticatedAdminProspeccionIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -176,10 +192,12 @@ export interface FileRoutesByTo {
   '/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/prospeccion/$prospectId': typeof AuthenticatedAdminProspeccionProspectIdRoute
   '/api/public/jobs/lead-reminders': typeof ApiPublicJobsLeadRemindersRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/bodas': typeof AuthenticatedAdminBodasIndexRoute
   '/leads': typeof AuthenticatedAdminLeadsIndexRoute
+  '/prospeccion': typeof AuthenticatedAdminProspeccionIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -199,10 +217,12 @@ export interface FileRoutesById {
   '/_authenticated/_admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/_authenticated/bodas/$bodaId': typeof AuthenticatedBodasBodaIdRoute
   '/_authenticated/_admin/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
+  '/_authenticated/_admin/prospeccion/$prospectId': typeof AuthenticatedAdminProspeccionProspectIdRoute
   '/api/public/jobs/lead-reminders': typeof ApiPublicJobsLeadRemindersRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/_admin/bodas/': typeof AuthenticatedAdminBodasIndexRoute
   '/_authenticated/_admin/leads/': typeof AuthenticatedAdminLeadsIndexRoute
+  '/_authenticated/_admin/prospeccion/': typeof AuthenticatedAdminProspeccionIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -221,10 +241,12 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/bodas/$bodaId'
     | '/leads/$leadId'
+    | '/prospeccion/$prospectId'
     | '/api/public/jobs/lead-reminders'
     | '/lovable/email/transactional/preview'
     | '/bodas/'
     | '/leads/'
+    | '/prospeccion/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -241,10 +263,12 @@ export interface FileRouteTypes {
     | '/usuarios'
     | '/bodas/$bodaId'
     | '/leads/$leadId'
+    | '/prospeccion/$prospectId'
     | '/api/public/jobs/lead-reminders'
     | '/lovable/email/transactional/preview'
     | '/bodas'
     | '/leads'
+    | '/prospeccion'
   id:
     | '__root__'
     | '/'
@@ -263,10 +287,12 @@ export interface FileRouteTypes {
     | '/_authenticated/_admin/usuarios'
     | '/_authenticated/bodas/$bodaId'
     | '/_authenticated/_admin/leads/$leadId'
+    | '/_authenticated/_admin/prospeccion/$prospectId'
     | '/api/public/jobs/lead-reminders'
     | '/lovable/email/transactional/preview'
     | '/_authenticated/_admin/bodas/'
     | '/_authenticated/_admin/leads/'
+    | '/_authenticated/_admin/prospeccion/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -406,6 +432,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminLeadsLeadIdRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/_admin/prospeccion/': {
+      id: '/_authenticated/_admin/prospeccion/'
+      path: '/prospeccion'
+      fullPath: '/prospeccion/'
+      preLoaderRoute: typeof AuthenticatedAdminProspeccionIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/_admin/prospeccion/$prospectId': {
+      id: '/_authenticated/_admin/prospeccion/$prospectId'
+      path: '/prospeccion/$prospectId'
+      fullPath: '/prospeccion/$prospectId'
+      preLoaderRoute: typeof AuthenticatedAdminProspeccionProspectIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/api/public/jobs/lead-reminders': {
       id: '/api/public/jobs/lead-reminders'
       path: '/api/public/jobs/lead-reminders'
@@ -431,8 +471,10 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminRentabilidadRoute: typeof AuthenticatedAdminRentabilidadRoute
   AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
   AuthenticatedAdminLeadsLeadIdRoute: typeof AuthenticatedAdminLeadsLeadIdRoute
+  AuthenticatedAdminProspeccionProspectIdRoute: typeof AuthenticatedAdminProspeccionProspectIdRoute
   AuthenticatedAdminBodasIndexRoute: typeof AuthenticatedAdminBodasIndexRoute
   AuthenticatedAdminLeadsIndexRoute: typeof AuthenticatedAdminLeadsIndexRoute
+  AuthenticatedAdminProspeccionIndexRoute: typeof AuthenticatedAdminProspeccionIndexRoute
 }
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
@@ -444,8 +486,12 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminRentabilidadRoute: AuthenticatedAdminRentabilidadRoute,
     AuthenticatedAdminUsuariosRoute: AuthenticatedAdminUsuariosRoute,
     AuthenticatedAdminLeadsLeadIdRoute: AuthenticatedAdminLeadsLeadIdRoute,
+    AuthenticatedAdminProspeccionProspectIdRoute:
+      AuthenticatedAdminProspeccionProspectIdRoute,
     AuthenticatedAdminBodasIndexRoute: AuthenticatedAdminBodasIndexRoute,
     AuthenticatedAdminLeadsIndexRoute: AuthenticatedAdminLeadsIndexRoute,
+    AuthenticatedAdminProspeccionIndexRoute:
+      AuthenticatedAdminProspeccionIndexRoute,
   }
 
 const AuthenticatedAdminRouteRouteWithChildren =

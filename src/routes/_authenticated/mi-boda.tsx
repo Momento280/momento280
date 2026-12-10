@@ -66,7 +66,7 @@ function MyWedding() {
         <section className="mt-14">
           <p className="eyebrow">Vuestro pedido</p>
           <h2 className="mt-1 mb-6 text-4xl">Presupuesto</h2>
-          <BudgetTab weddingId={wedding.id} canEdit={false} />
+          <BudgetTab weddingId={wedding.id} wedding={wedding} canEdit={false} canStrike />
         </section>
       )}
 

@@ -176,8 +176,10 @@ export type Database = {
           description: string | null
           id: string
           name: string
+          position: number
           product_id: string | null
           quantity: number
+          rejected: boolean
           unit_price: number
           wedding_id: string
         }
@@ -188,8 +190,10 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
+          position?: number
           product_id?: string | null
           quantity?: number
+          rejected?: boolean
           unit_price?: number
           wedding_id: string
         }
@@ -199,8 +203,10 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
+          position?: number
           product_id?: string | null
           quantity?: number
+          rejected?: boolean
           unit_price?: number
           wedding_id?: string
         }
@@ -761,6 +767,118 @@ export type Database = {
         }
         Relationships: []
       }
+      prospect_budget_items: {
+        Row: {
+          category: string | null
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          position: number
+          prospect_id: string
+          quantity: number
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          position?: number
+          prospect_id: string
+          quantity?: number
+          unit_price?: number
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          position?: number
+          prospect_id?: string
+          quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_budget_items_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prospects: {
+        Row: {
+          assigned_to: string | null
+          contact_email: string | null
+          contact_name: string
+          contact_phone: string | null
+          created_at: string
+          guests: number | null
+          id: string
+          notes: string
+          source: string
+          status: string
+          status_changed_at: string
+          venue: string | null
+          wedding_date: string | null
+          wedding_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          contact_email?: string | null
+          contact_name: string
+          contact_phone?: string | null
+          created_at?: string
+          guests?: number | null
+          id?: string
+          notes?: string
+          source?: string
+          status?: string
+          status_changed_at?: string
+          venue?: string | null
+          wedding_date?: string | null
+          wedding_id?: string | null
+        }
+        Update: {
+          assigned_to?: string | null
+          contact_email?: string | null
+          contact_name?: string
+          contact_phone?: string | null
+          created_at?: string
+          guests?: number | null
+          id?: string
+          notes?: string
+          source?: string
+          status?: string
+          status_changed_at?: string
+          venue?: string | null
+          wedding_date?: string | null
+          wedding_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospects_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospects_wedding_id_fkey"
+            columns: ["wedding_id"]
+            isOneToOne: false
+            referencedRelation: "weddings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       seating_changes: {
         Row: {
           created_at: string
@@ -1069,6 +1187,15 @@ export type Database = {
       can_access_media: { Args: { _name: string }; Returns: boolean }
       can_access_wedding: { Args: { _wedding_id: string }; Returns: boolean }
       can_edit_seating: { Args: { _wedding_id: string }; Returns: boolean }
+      convert_prospect_to_wedding: {
+        Args: {
+          _guests: number
+          _name: string
+          _prospect_id: string
+          _wedding_date: string
+        }
+        Returns: string
+      }
       delete_all_guests: {
         Args: { _remove_tables?: boolean; _wedding_id: string }
         Returns: number
@@ -1137,7 +1264,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      reorder_budget_items: {
+        Args: { _ids: string[]; _wedding_id: string }
+        Returns: undefined
+      }
+      reorder_prospect_items: {
+        Args: { _ids: string[]; _prospect_id: string }
+        Returns: undefined
+      }
       seating_locked: { Args: { _wedding_id: string }; Returns: boolean }
+      set_budget_item_rejected: {
+        Args: { _item_id: string; _rejected: boolean }
+        Returns: undefined
+      }
       set_design_status: {
         Args: { _design_id: string; _status: string }
         Returns: undefined

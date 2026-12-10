@@ -99,7 +99,7 @@ function WeddingPage() {
           <Summary wedding={wedding} isAdmin={isAdmin} />
         </TabsContent>
         <TabsContent value="presupuesto" className="mt-6">
-          <BudgetTab weddingId={wedding.id} canEdit={isAdmin} />
+          <BudgetTab weddingId={wedding.id} wedding={wedding} canEdit={isAdmin} canStrike={me.role === "planner"} />
         </TabsContent>
         {isAdmin && (
           <TabsContent value="costes" className="mt-6">

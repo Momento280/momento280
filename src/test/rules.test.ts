@@ -355,3 +355,59 @@ describe("importing a budget", () => {
     ]);
   });
 });
+
+import { budgetSections, conversionRate, lineTotal, prospectNeedsFollowup, sortByNearestDate } from "@/lib/rules";
+
+describe("struck-out budget lines", () => {
+  const lines = [
+    { id: "a", quantity: 2, unit_price: 50, category: "welcome", rejected: false },
+    { id: "b", quantity: 1, unit_price: 30, category: null, rejected: true },
+    { id: "c", quantity: 1, unit_price: 20, category: "welcome", rejected: false },
+    { id: "d", quantity: 3, unit_price: 10, category: null, rejected: false },
+  ];
+
+  it("do not count in the total but keep their own amount", () => {
+    expect(budgetTotal(lines)).toBe(150);
+    expect(lineTotal({ quantity: 1, unit_price: 30 })).toBe(30);
+  });
+
+  it("are listed in their category of the PDF without adding to its subtotal", () => {
+    const sections = budgetSections(lines);
+    expect(sections.map((s) => s.category)).toEqual(["welcome", "otros"]);
+    expect(sections[0]?.items.map((i) => i.id)).toEqual(["a", "c"]);
+    expect(sections[1]?.items.map((i) => i.id)).toEqual(["b", "d"]);
+    expect(sections.map((s) => s.subtotal)).toEqual([120, 30]);
+  });
+
+  it("are left out of margins together with their costs", () => {
+    const costs = [
+      { budget_item_id: "a", quantity: 1, unit_price: 40 },
+      { budget_item_id: "b", quantity: 1, unit_price: 25 },
+    ];
+    const m = marginsByGroup(lines, costs, () => "w").get("w");
+    expect(m?.pvp).toBe(150);
+    expect(m?.cost).toBe(40);
+  });
+});
+
+describe("planner's weddings order", () => {
+  it("puts the nearest upcoming wedding first and past ones last", () => {
+    const list = [{ wedding_date: "2027-06-01" }, { wedding_date: "2026-11-01" }, { wedding_date: "2026-12-20" }, { wedding_date: "2026-10-01" }];
+    expect(sortByNearestDate(list, now).map((w) => w.wedding_date)).toEqual(["2026-12-20", "2027-06-01", "2026-11-01", "2026-10-01"]);
+  });
+});
+
+describe("prospects", () => {
+  it("need a follow-up after more than 7 days waiting for a reply", () => {
+    expect(prospectNeedsFollowup({ status: "presupuesto_enviado", status_changed_at: daysAgo(7) }, now)).toBe(false);
+    expect(prospectNeedsFollowup({ status: "presupuesto_enviado", status_changed_at: daysAgo(8) }, now)).toBe(true);
+    expect(prospectNeedsFollowup({ status: "seguimiento", status_changed_at: daysAgo(9) }, now)).toBe(true);
+    expect(prospectNeedsFollowup({ status: "nuevo", status_changed_at: daysAgo(30) }, now)).toBe(false);
+    expect(prospectNeedsFollowup({ status: "aceptado", status_changed_at: daysAgo(30) }, now)).toBe(false);
+  });
+
+  it("conversion rate is accepted over all prospects", () => {
+    expect(conversionRate([])).toBeNull();
+    expect(conversionRate([{ status: "aceptado" }, { status: "nuevo" }, { status: "rechazado" }, { status: "aceptado" }])).toBe(50);
+  });
+});

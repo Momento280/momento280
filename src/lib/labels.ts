@@ -26,11 +26,30 @@ export const ACTIVITY_TYPES: Option[] = [
 ];
 
 export const WEDDING_STATUSES: Option[] = [
+  { value: "presupuesto_solicitado", label: "Presupuesto solicitado" },
   { value: "presupuesto_aceptado", label: "Presupuesto aceptado" },
   { value: "en_diseno", label: "En diseño" },
   { value: "disenos_aprobados", label: "Diseños aprobados" },
   { value: "en_produccion", label: "En producción" },
   { value: "entregado", label: "Entregado" },
+];
+
+export const PROSPECT_STATUSES: Option[] = [
+  { value: "nuevo", label: "Nuevo" },
+  { value: "presupuesto_enviado", label: "Presupuesto enviado" },
+  { value: "seguimiento", label: "Seguimiento" },
+  { value: "aceptado", label: "Aceptado" },
+  { value: "rechazado", label: "Rechazado" },
+  { value: "sin_respuesta", label: "Sin respuesta" },
+];
+
+export const PROSPECT_SOURCES: Option[] = [
+  { value: "email", label: "Email" },
+  { value: "instagram", label: "Instagram" },
+  { value: "web", label: "Web" },
+  { value: "referido", label: "Referido" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "otro", label: "Otro" },
 ];
 
 export const BUDGET_STATUSES: Option[] = [

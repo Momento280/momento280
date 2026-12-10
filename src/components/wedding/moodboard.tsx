@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, FileText, X } from "lucide-react";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight, Download, FileText, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Wedding } from "@/lib/queries";
@@ -34,10 +34,80 @@ function PdfDialog({ path, onClose }: { path: string; onClose: () => void }) {
   );
 }
 
+/** Full-screen view of the moodboard's images, one at a time, with previous and next. */
+function ImageLightbox({ paths, path, onChange, onClose }: { paths: string[]; path: string; onChange: (path: string) => void; onClose: () => void }) {
+  const { data } = useSignedUrls(paths);
+  const index = Math.max(0, paths.indexOf(path));
+  const url = data?.[path];
+  const touchX = useRef<number | null>(null);
+  const many = paths.length > 1;
+  const go = (step: number) => {
+    const next = paths[(index + step + paths.length) % paths.length];
+    if (next) onChange(next);
+  };
+  const arrow = "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition-colors hover:bg-white/30";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        className="flex h-[94vh] w-[96vw] max-w-none flex-col gap-0 border-0 bg-black/95 p-0 text-white sm:max-w-none [&>button]:text-white"
+        onKeyDown={(e) => {
+          if (!many) return;
+          if (e.key === "ArrowRight") go(1);
+          if (e.key === "ArrowLeft") go(-1);
+        }}
+      >
+        <DialogHeader className="sr-only">
+          <DialogTitle>Imagen del moodboard</DialogTitle>
+          <DialogDescription>
+            Imagen {index + 1} de {paths.length}
+          </DialogDescription>
+        </DialogHeader>
+        <div
+          className="relative min-h-0 flex-1"
+          onTouchStart={(e) => {
+            touchX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            const end = e.changedTouches[0]?.clientX;
+            if (many && touchX.current !== null && end !== undefined && Math.abs(end - touchX.current) > 50) go(end < touchX.current ? 1 : -1);
+            touchX.current = null;
+          }}
+        >
+          {url ? (
+            <img src={url} alt={`Imagen ${index + 1} del moodboard`} data-testid="lightbox-image" className="absolute inset-0 size-full object-contain p-2 sm:p-6" />
+          ) : (
+            <p className="absolute inset-0 flex items-center justify-center text-sm text-white/70">Abriendo imagen…</p>
+          )}
+          {many && (
+            <>
+              <button type="button" aria-label="Imagen anterior" onClick={() => go(-1)} className={`${arrow} left-2 sm:left-4`}>
+                <ChevronLeft />
+              </button>
+              <button type="button" aria-label="Imagen siguiente" onClick={() => go(1)} className={`${arrow} right-2 sm:right-4`}>
+                <ChevronRight />
+              </button>
+            </>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <p className="text-sm text-white/80" data-testid="lightbox-counter">
+            {index + 1} / {paths.length}
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => downloadMedia(path, mediaFileName(path, "Imagen del moodboard")).catch(() => toast.error("No se ha podido descargar la imagen."))}>
+            <Download /> Descargar
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function Moodboard({ wedding, canEdit }: { wedding: Wedding; canEdit: boolean }) {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["weddings"] });
   const [viewing, setViewing] = useState<string | null>(null);
+  const [zoomed, setZoomed] = useState<string | null>(null);
+  const images = wedding.moodboard.filter((p) => !isPdfPath(p));
 
   const add = useMutation({
     mutationFn: async (files: File[]) => {
@@ -83,7 +153,9 @@ export function Moodboard({ wedding, canEdit }: { wedding: Wedding; canEdit: boo
                     </div>
                   </div>
                 ) : (
-                  <MediaImage path={p} alt="Imagen del moodboard" className="aspect-[4/5] w-full rounded-lg" />
+                  <button type="button" aria-label={`Ampliar imagen ${images.indexOf(p) + 1} del moodboard`} onClick={() => setZoomed(p)} className="block w-full cursor-zoom-in overflow-hidden rounded-lg">
+                    <MediaImage path={p} alt="Imagen del moodboard" className="aspect-[4/5] w-full transition-transform duration-300 hover:scale-[1.03]" />
+                  </button>
                 )}
                 {canEdit && (
                   <button type="button" aria-label={isPdfPath(p) ? `Quitar ${name}` : "Quitar imagen"} onClick={() => remove.mutate(p)} className="absolute top-1.5 right-1.5 rounded-full bg-background/90 p-1 shadow-sm">
@@ -101,6 +173,7 @@ export function Moodboard({ wedding, canEdit }: { wedding: Wedding; canEdit: boo
         </div>
       )}
       {viewing && <PdfDialog path={viewing} onClose={() => setViewing(null)} />}
+      {zoomed && images.includes(zoomed) && <ImageLightbox paths={images} path={zoomed} onChange={setZoomed} onClose={() => setZoomed(null)} />}
     </div>
   );
 }

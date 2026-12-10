@@ -43,6 +43,13 @@
       "when": 1796916211521,
       "tag": "0005_budget_import_iva_and_guest_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796926619182,
+      "tag": "0006_prospects_budget_reject_position_status",
+      "breakpoints": true
     }
   ]
 }
