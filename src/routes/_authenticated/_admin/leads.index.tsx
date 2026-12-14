@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertCircle, CalendarHeart, Plus } from "lucide-react";
+import { AlertCircle, CalendarHeart, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -9,11 +9,13 @@ import { useBudgetEmail } from "@/hooks/use-budget-email";
 import { leadsQuery, usersQuery, type Lead } from "@/lib/queries";
 import { LEAD_SOURCES, LEAD_STATUSES, labelOf } from "@/lib/labels";
 import { daysWithoutActivity, formatShortDate, isStaleLead } from "@/lib/rules";
+import { deleteDemoLeads, deleteLeads } from "@/lib/leads";
 import { uploadImage } from "@/lib/media";
 import { Field, FileButton, PageHeader, Pill, SimpleSelect } from "@/components/bits";
 import { Kanban } from "@/components/kanban";
 import { LeadForm, leadToValues, valuesToRow } from "@/components/lead-form";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -46,6 +48,8 @@ function LeadsPage() {
   const [creating, setCreating] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [discard, setDiscard] = useState<{ id: string; reason: string } | null>(null);
+  const [removing, setRemoving] = useState<Lead | "demo" | null>(null);
+  const demoLeads = leads.filter((l) => l.is_demo);
 
   const filtered = leads.filter((l) => {
     if (search.canal && l.source !== search.canal) return false;
@@ -91,6 +95,17 @@ function LeadsPage() {
     onError: () => toast.error("No se ha podido crear el lead."),
   });
 
+  const remove = useMutation({
+    mutationFn: async (target: Lead | "demo") => {
+      if (target === "demo") return deleteDemoLeads();
+      await deleteLeads([target.id]);
+      return 1;
+    },
+    onSuccess: (count, target) => toast.success(target === "demo" ? `Datos de prueba eliminados (${count}).` : "Lead eliminado."),
+    onError: () => toast.error("No se ha podido eliminar."),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["leads"] }),
+  });
+
   function onMove(id: string, status: string) {
     const lead = leads.find((l) => l.id === id);
     if (!lead || lead.status === status) return;
@@ -104,6 +119,11 @@ function LeadsPage() {
   return (
     <div>
       <PageHeader eyebrow="Pipeline" title="Leads">
+        {demoLeads.length > 0 && (
+          <Button variant="outline" className="text-destructive hover:text-destructive" disabled={remove.isPending} onClick={() => setRemoving("demo")}>
+            <Trash2 /> Eliminar datos de prueba
+          </Button>
+        )}
         <Button variant="gold" onClick={() => setCreating(true)}>
           <Plus /> Nuevo lead
         </Button>
@@ -135,7 +155,7 @@ function LeadsPage() {
         getId={(l) => l.id}
         getStatus={(l) => l.status}
         onMove={onMove}
-        renderCard={(l) => <LeadCard lead={l} />}
+        renderCard={(l) => <LeadCard lead={l} onDelete={() => setRemoving(l)} />}
       />
 
       <Dialog open={creating} onOpenChange={setCreating}>
@@ -163,6 +183,32 @@ function LeadsPage() {
         </DialogContent>
       </Dialog>
 
+      <AlertDialog open={removing !== null} onOpenChange={(o) => !o && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-2xl">
+              {removing === "demo" ? "Eliminar datos de prueba" : `Eliminar a ${removing?.contact_name ?? ""}`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {removing === "demo"
+                ? `Se eliminarán los ${demoLeads.length} leads de prueba (${demoLeads.map((l) => l.contact_name).join(", ")}) con su historial. Esta acción no se puede deshacer.`
+                : "¿Seguro que quieres eliminar este lead? Esta acción no se puede deshacer."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (removing) remove.mutate(removing);
+              }}
+            >
+              {removing === "demo" ? "Eliminar datos de prueba" : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog open={discard !== null} onOpenChange={(o) => !o && setDiscard(null)}>
         <DialogContent>
           <DialogHeader>
@@ -189,7 +235,24 @@ function LeadsPage() {
   );
 }
 
-function LeadCard({ lead }: { lead: Lead }) {
+function LeadCard({ lead, onDelete }: { lead: Lead; onDelete: () => void }) {
+  return (
+    <div className="relative">
+      <LeadCardLink lead={lead} />
+      <button
+        type="button"
+        aria-label={`Eliminar a ${lead.contact_name}`}
+        title="Eliminar"
+        onClick={onDelete}
+        className="absolute top-2 right-2 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+      >
+        <Trash2 className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function LeadCardLink({ lead }: { lead: Lead }) {
   const days = daysWithoutActivity(lead);
   const stale = isStaleLead(lead);
   return (
@@ -199,12 +262,13 @@ function LeadCard({ lead }: { lead: Lead }) {
       draggable={false}
       className="block rounded-lg border bg-card p-3 shadow-soft transition-colors hover:border-gold"
     >
-      <p className="truncate font-medium">{lead.contact_name}</p>
+      <p className="truncate pr-8 font-medium">{lead.contact_name}</p>
       <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
         <CalendarHeart className="size-3.5 shrink-0" /> {formatShortDate(lead.wedding_date)}
       </p>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <Pill>{labelOf(LEAD_SOURCES, lead.source)}</Pill>
+        {lead.is_demo && <Pill tone="gold">Prueba</Pill>}
         {stale ? (
           <Pill tone="red">
             <AlertCircle className="size-3" /> {days} días sin actividad

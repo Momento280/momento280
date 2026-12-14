@@ -411,3 +411,19 @@ describe("prospects", () => {
     expect(conversionRate([{ status: "aceptado" }, { status: "nuevo" }, { status: "rechazado" }, { status: "aceptado" }])).toBe(50);
   });
 });
+
+import { coupleInitials } from "@/lib/rules";
+
+describe("couple initials for a wedding without photo", () => {
+  it("takes one letter per partner", () => {
+    expect(coupleInitials("TANIA & MARC")).toBe("TM");
+    expect(coupleInitials("Majo y Dani")).toBe("MD");
+    expect(coupleInitials("Boda Laura & Karim")).toBe("LK");
+    expect(coupleInitials("álex + Sofía")).toBe("ÁS");
+  });
+  it("falls back to the first two words, or one letter", () => {
+    expect(coupleInitials("Tecnopower Navidad")).toBe("TN");
+    expect(coupleInitials("Elena")).toBe("E");
+    expect(coupleInitials("  ")).toBe("");
+  });
+});

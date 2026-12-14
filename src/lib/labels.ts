@@ -10,10 +10,11 @@ export const LEAD_STATUSES: Option[] = [
 ];
 
 export const LEAD_SOURCES: Option[] = [
+  { value: "web", label: "Formulario" },
+  { value: "instagram", label: "Instagram" },
   { value: "whatsapp", label: "WhatsApp" },
   { value: "email", label: "Email" },
-  { value: "instagram", label: "Instagram" },
-  { value: "web", label: "Web" },
+  { value: "planner", label: "Planner" },
   { value: "otro", label: "Otro" },
 ];
 

@@ -560,6 +560,7 @@ export type Database = {
           id: string
           images: string[]
           internal_notes: string | null
+          is_demo: boolean
           last_contact_at: string | null
           message: string | null
           next_followup_at: string | null
@@ -581,6 +582,7 @@ export type Database = {
           id?: string
           images?: string[]
           internal_notes?: string | null
+          is_demo?: boolean
           last_contact_at?: string | null
           message?: string | null
           next_followup_at?: string | null
@@ -601,6 +603,7 @@ export type Database = {
           id?: string
           images?: string[]
           internal_notes?: string | null
+          is_demo?: boolean
           last_contact_at?: string | null
           message?: string | null
           next_followup_at?: string | null
@@ -1128,6 +1131,7 @@ export type Database = {
       }
       weddings: {
         Row: {
+          couple_photo_path: string | null
           created_at: string
           guests: number | null
           id: string
@@ -1140,6 +1144,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          couple_photo_path?: string | null
           created_at?: string
           guests?: number | null
           id?: string
@@ -1151,6 +1156,7 @@ export type Database = {
           wedding_date: string
         }
         Update: {
+          couple_photo_path?: string | null
           created_at?: string
           guests?: number | null
           id?: string
@@ -1187,6 +1193,7 @@ export type Database = {
       can_access_media: { Args: { _name: string }; Returns: boolean }
       can_access_wedding: { Args: { _wedding_id: string }; Returns: boolean }
       can_edit_seating: { Args: { _wedding_id: string }; Returns: boolean }
+      can_manage_couple_photo: { Args: { _name: string }; Returns: boolean }
       convert_prospect_to_wedding: {
         Args: {
           _guests: number
@@ -1275,6 +1282,10 @@ export type Database = {
       seating_locked: { Args: { _wedding_id: string }; Returns: boolean }
       set_budget_item_rejected: {
         Args: { _item_id: string; _rejected: boolean }
+        Returns: undefined
+      }
+      set_couple_photo: {
+        Args: { _path: string; _wedding_id: string }
         Returns: undefined
       }
       set_design_status: {

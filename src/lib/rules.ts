@@ -740,3 +740,15 @@ export function conversionRate(prospects: { status: string }[]): number | null {
   if (prospects.length === 0) return null;
   return (prospects.filter((p) => p.status === "aceptado").length / prospects.length) * 100;
 }
+
+/** Initials shown when a wedding has no photo of the couple: one letter per partner ("Tania & Marc" -> "TM"). */
+export function coupleInitials(weddingName: string): string {
+  const name = weddingName.trim().replace(/^boda\s+(de\s+)?/i, "");
+  const partners = name.split(/\s*[&+/]\s*|\s+(?:y|e|i|and)\s+/i).filter(Boolean);
+  const parts = partners.length >= 2 ? partners : name.split(/\s+/).filter(Boolean);
+  return parts
+    .slice(0, 2)
+    .map((p) => Array.from(p)[0] ?? "")
+    .join("")
+    .toLocaleUpperCase("es");
+}

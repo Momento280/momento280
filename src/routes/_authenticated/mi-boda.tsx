@@ -5,6 +5,7 @@ import { isPdfPath } from "@/lib/media";
 import { daysUntil, formatDate } from "@/lib/rules";
 import { EmptyState, MediaImage } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { CouplePhoto } from "@/components/wedding/couple-photo";
 import { BudgetTab } from "@/components/wedding/budget-tab";
 import { UpcomingAppointments } from "@/components/wedding/upcoming-appointments";
 import { DesignsSection } from "@/components/wedding/designs-section";
@@ -39,6 +40,7 @@ function MyWedding() {
       <section className="relative -mx-4 -mt-6 overflow-hidden bg-primary text-primary-foreground sm:mx-0 sm:mt-0 sm:rounded-3xl">
         {cover && <MediaImage path={cover} alt="" className="absolute inset-0 size-full opacity-40" />}
         <div className="relative px-6 py-16 text-center sm:py-24">
+          {wedding.couple_photo_path && <CouplePhoto wedding={wedding} className="mx-auto mb-6 size-28 ring-offset-primary" />}
           <p className="text-xs tracking-[0.3em] text-gold uppercase">Vuestra boda</p>
           <h1 className="mt-4 text-5xl sm:text-7xl">{names}</h1>
           <p className="mt-4 font-display text-xl italic text-primary-foreground/85 sm:text-2xl">{formatDate(wedding.wedding_date)}</p>

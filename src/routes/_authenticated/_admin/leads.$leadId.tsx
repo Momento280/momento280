@@ -1,17 +1,19 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Heart, Mail, MessageCircle, Phone, Plus, StickyNote, Users, X } from "lucide-react";
+import { ArrowLeft, Copy, Heart, Mail, MessageCircle, Phone, Plus, StickyNote, Trash2, Users, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useBudgetEmail } from "@/hooks/use-budget-email";
-import { leadEmailsQuery, leadQuery, templatesQuery, usersQuery, type AppUser, type Lead } from "@/lib/queries";
+import { leadEmailsQuery, leadQuery, leadsQuery, templatesQuery, usersQuery, type AppUser, type Lead } from "@/lib/queries";
 import { ACTIVITY_TYPES, LEAD_SOURCES, LEAD_STATUSES, labelOf } from "@/lib/labels";
 import { daysWithoutActivity, formatDateTime, isStaleLead, renderTemplate } from "@/lib/rules";
+import { deleteLeads } from "@/lib/leads";
 import { copyImage, removeImages, uploadImage } from "@/lib/media";
 import { Field, FileButton, MediaImage, Pill, SimpleSelect } from "@/components/bits";
 import { LeadForm, leadToValues, valuesToRow } from "@/components/lead-form";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -48,6 +50,8 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
   const qc = useQueryClient();
   const [activityOpen, setActivityOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const navigate = useNavigate();
   const { lead, activities, wedding } = data;
   const refresh = () => qc.invalidateQueries({ queryKey: ["leads"] });
 
@@ -82,6 +86,17 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
       await removeImages([path]);
     },
     onSuccess: refresh,
+  });
+
+  const remove = useMutation({
+    mutationFn: () => deleteLeads([lead.id]),
+    onSuccess: async () => {
+      toast.success("Lead eliminado.");
+      await navigate({ to: "/leads" });
+      qc.removeQueries({ queryKey: ["leads", lead.id] });
+      void qc.invalidateQueries({ queryKey: leadsQuery.queryKey, exact: true });
+    },
+    onError: () => toast.error("No se ha podido eliminar el lead."),
   });
 
   const days = daysWithoutActivity(lead);
@@ -122,6 +137,9 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
                 <Heart /> Crear proyecto de boda
               </Button>
             ))}
+          <Button variant="outline" className="text-destructive hover:text-destructive" disabled={remove.isPending} onClick={() => setRemoveOpen(true)}>
+            <Trash2 /> Eliminar
+          </Button>
         </div>
       </div>
 
@@ -202,6 +220,21 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
           </ol>
         </section>
       </div>
+
+      <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display text-2xl">Eliminar a {lead.contact_name}</AlertDialogTitle>
+            <AlertDialogDescription>¿Seguro que quieres eliminar este lead? Esta acción no se puede deshacer.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => remove.mutate()}>
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ActivityDialog leadId={lead.id} open={activityOpen} onOpenChange={setActivityOpen} />
       <ConvertDialog lead={lead} planners={planners} open={convertOpen} onOpenChange={setConvertOpen} />
