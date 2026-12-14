@@ -55,7 +55,7 @@ use the editor.
 - Prospects (`prospects`, `prospect_budget_items`) are admin-only (`_admin/prospeccion*`) and become weddings only via the `convert_prospect_to_wedding` RPC.
 - Leads are deleted via `deleteLeads` (`src/lib/leads.ts`, also clears `leads/<id>/` files); `leads.is_demo` flags seed data.
 - The couple photo (`weddings.couple_photo_path`, files in `weddings/<id>/couple/`) is set only via the `set_couple_photo` RPC. Why: planners cannot update weddings.
-- Email links use `APP_URL` (`notification-emails.server.ts`).
+- Email links: `APP_URL`.
 - Wedding status colours: `WEDDING_STATUS_COLORS`; `cancelada` is a status, not a step (`WEDDING_STEPS`). PDF previews: `PdfThumbnail`.
 - Design change requests: `design_modifications` (admin sets status); counter `modificationUsage`, per piece name. `CostsPanel`, `ImportBudgetDialog`, `AddLineControls` serve weddings and prospects.
 - Invoices: `create_invoice` RPC; trigger numbers and locks on issue; issuer `studio_settings`.
