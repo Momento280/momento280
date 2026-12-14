@@ -85,6 +85,13 @@
       "when": 1797255461164,
       "tag": "0011_invoice_number_without_dash",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797256147123,
+      "tag": "0012_studio_settings_read_restricted",
+      "breakpoints": true
     }
   ]
 }
