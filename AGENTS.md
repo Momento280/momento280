@@ -33,7 +33,7 @@ use the editor.
 
 - Data access: pages read and write through the browser Supabase client under RLS, with `queryOptions` in `src/lib/queries.ts`; server functions only for work needing the service role (`src/lib/users.functions.ts`). Why: RLS is the single source of access rules for the three roles.
 - Roles live in `user_roles` (`admin`, `planner`, `cliente`); wedding access goes through the SQL helpers `can_access_wedding` / `is_wedding_staff`. Why: avoid recursive policies and client-side role trust.
-- Team-only pages live under `src/routes/_authenticated/_admin/`; pages shared with planners or couples sit directly under `_authenticated/`. Why: one guard per audience.
+- Team-only pages live under `src/routes/_authenticated/_admin/`; pages shared with planners or couples sit directly under `_authenticated/`.
 - Status values are stored as slugs; Spanish labels and option lists live in `src/lib/labels.ts`. Why: labels can change without data migrations.
 - Business rules that are pure logic (lead inactivity, budget total, template variables) live in `src/lib/rules.ts` with tests in `src/test/rules.test.ts`. Automatic milestones, design versions, seating history and notifications are database triggers.
 - All media is private in the `media` bucket (`leads/<id>/`, `weddings/<id>/…`, `products/`) and shown via signed URLs (`src/lib/media.ts`). Why: couples and planners may only see their own wedding's files.
@@ -44,13 +44,13 @@ use the editor.
 - Seating edits (guests, tables, menus, wedding allergens) are gated by `can_edit_seating()` in the database and `canEditSeating()` in `src/lib/rules.ts`; the lock window is `SEATING_LOCK_DAYS`. Why: both layers must agree on who is locked out near the wedding.
 - Guest lists are imported through the `import_guests` RPC (one history line, creates missing tables and menus); files are read in the browser in `src/lib/guest-files.ts`, photos through `readGuestListImage` (Lovable AI Gateway). Parsing into guests is pure logic in `rules.ts` (`readGuestMatrix`, `readGuestLines`).
 - A guest's menu is `guests.menu_id` (`wedding_menus`), allergens are `guests.allergen_ids` plus free text in `allergies`; a design's file is `designs.file_path` + `file_type`. `guests.menu` and `designs.image_path` are deprecated.
-- Bulk or cascading removals go through RPCs that silence per-row seating logs: `delete_all_guests` (one history line) and `delete_wedding` (admin only; also removes the wedding's appointments and notifications); files under `weddings/<id>/` are removed from the browser after the RPC. Why: per-row triggers would notify once per guest; SQL cannot delete storage files.
+- Bulk or cascading removals go through RPCs that silence per-row seating logs: `delete_all_guests` (one history line) and `delete_wedding` (admin only; also removes the wedding's appointments and notifications); files under `weddings/<id>/` are removed from the browser after the RPC.
 - External budgets are imported through the `import_budget_items` RPC (admin only; add or replace, one notification); spreadsheets via `readBudgetMatrix`, PDFs and images via `readBudgetDocument` (`src/lib/budget-files.ts`); the original file stays at `weddings/<id>/budget/` in `budgets.source_file_path`.
 - A budget line's category is `budget_items.category`, copied from the product when a catalogue line is added (planners and couples cannot read products), `otros` when empty; VAT is `budgets.iva_included` with the maths in `vatBreakdown`. Stored prices never include VAT.
 - Documents that must keep their name are stored with `uploadFile` (`<uuid>__<name>`) and shown with `mediaFileName`; a moodboard entry can be a PDF (`isPdfPath`), so covers use the first image.
 - Appointments are admin-managed (`/calendario`); the daily job emails reminders the day before (`sendAppointmentReminders`). Weddings show there as all-day events from `wedding_date` (`localDay`), not stored as appointments.
 - Budget lines are ordered by `position` (insert trigger; reordered only via the `reorder_budget_items` / `reorder_prospect_items` RPCs) (UI: `src/components/budget-lines.tsx`).
-- `budget_items.rejected` changes only via the `set_budget_item_rejected` RPC (planner or couple; a trigger refuses the team); `budgetTotal`, `budgetSections` and `marginsByGroup` skip rejected lines. Why: the client decides; totals must agree.
+- `budget_items.rejected` changes only via the `set_budget_item_rejected` RPC (planner or couple; a trigger refuses the team); `budgetTotal`, `budgetSections` and `marginsByGroup` skip rejected lines.
 - The budget PDF is built in the browser by `src/lib/budget-pdf.ts` from `budgetSections`.
 - Prospects (`prospects`, `prospect_budget_items`) are admin-only (`_admin/prospeccion*`) and become weddings only via the `convert_prospect_to_wedding` RPC.
 - Leads are deleted via `deleteLeads` (`src/lib/leads.ts`, also clears `leads/<id>/` files); `leads.is_demo` flags seed data.
