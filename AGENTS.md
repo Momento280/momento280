@@ -34,12 +34,12 @@ use the editor.
 - Data access: pages read and write through the browser Supabase client under RLS, with `queryOptions` in `src/lib/queries.ts`; server functions only for work needing the service role (`src/lib/users.functions.ts`). Why: RLS is the single source of access rules for the three roles.
 - Roles live in `user_roles` (`admin`, `planner`, `cliente`); wedding access goes through the SQL helpers `can_access_wedding` / `is_wedding_staff`. Why: avoid recursive policies and client-side role trust.
 - Team-only pages live under `src/routes/_authenticated/_admin/`; pages shared with planners or couples sit directly under `_authenticated/`.
-- Status values are stored as slugs; Spanish labels and option lists live in `src/lib/labels.ts`. Why: labels can change without data migrations.
+- Status values are stored as slugs; Spanish labels and option lists live in `src/lib/labels.ts`.
 - Business rules that are pure logic (lead inactivity, budget total, template variables) live in `src/lib/rules.ts` with tests in `src/test/rules.test.ts`. Automatic milestones, design versions, seating history and notifications are database triggers.
 - All media is private in the `media` bucket (`leads/<id>/`, `weddings/<id>/…`, `products/`) and shown via signed URLs (`src/lib/media.ts`). Why: couples and planners may only see their own wedding's files.
-- Notifications are created only in the database (triggers, `import_guests` and `generate_reminders()`), never from the browser. Their emails go out only through `sendPendingNotificationEmails` (`src/lib/notification-emails.server.ts`), which claims `notifications.emailed_at` first, emails only its listed types and skips `@demo.com` addresses; screens call `emailNotificationsSoon()` after a change that notifies. Why: one email per notification, none to made-up accounts.
+- Notifications are created only in the database (triggers, `import_guests` and `generate_reminders()`), never from the browser. Their emails go out only through `sendPendingNotificationEmails` (`src/lib/notification-emails.server.ts`), which claims `notifications.emailed_at` first, emails only its listed types and skips `@demo.com` addresses; screens call `emailNotificationsSoon()` after a change that notifies.
 - Automatic emails to leads go only through `sendLeadEmail` (`src/lib/lead-emails.server.ts`), which claims a `lead_emails` row before sending and releases it on failure; texts come from the `email_templates` table, the layout from `src/lib/email-templates/`. Why: each email reaches a lead at most once, and the team edits the wording without code changes.
-- The daily reminders job is a managed HTTP schedule on `/api/public/jobs/lead-reminders` that fires at both UTC hours matching the target Spanish hour; the handler works only when `madridHour()` matches. Why: cron is UTC; Spain's offset changes.
+- The daily reminders job is a managed HTTP schedule on `/api/public/jobs/lead-reminders` that fires at both UTC hours matching the target Spanish hour; the handler works only when `madridHour()` matches.
 - Costs and margins are admin-only at the database (`budget_item_costs` policy) and in the UI (Costes tab, `/rentabilidad`, margin badge); margin maths lives in `src/lib/rules.ts` (`marginsByGroup`, `marginTone`). Why: planners and couples must never receive cost data.
 - Seating edits (guests, tables, menus, wedding allergens) are gated by `can_edit_seating()` in the database and `canEditSeating()` in `src/lib/rules.ts`; the lock window is `SEATING_LOCK_DAYS`. Why: both layers must agree on who is locked out near the wedding.
 - Guest lists are imported through the `import_guests` RPC (one history line, creates missing tables and menus); files are read in the browser in `src/lib/guest-files.ts`, photos through `readGuestListImage` (Lovable AI Gateway). Parsing into guests is pure logic in `rules.ts` (`readGuestMatrix`, `readGuestLines`).
@@ -49,7 +49,7 @@ use the editor.
 - A budget line's category is `budget_items.category`, copied from the product when a catalogue line is added (planners and couples cannot read products), `otros` when empty; VAT is `budgets.iva_included` with the maths in `vatBreakdown`. Stored prices never include VAT.
 - Documents that must keep their name are stored with `uploadFile` (`<uuid>__<name>`) and shown with `mediaFileName`; a moodboard entry can be a PDF (`isPdfPath`), so covers use the first image.
 - Appointments are admin-managed (`/calendario`); the daily job emails reminders the day before (`sendAppointmentReminders`). Weddings show there as all-day events from `wedding_date` (`localDay`), not stored as appointments.
-- Budget lines are ordered by `position` (insert trigger; reordered only via the `reorder_budget_items` / `reorder_prospect_items` RPCs) (UI: `src/components/budget-lines.tsx`).
+- Budget lines are ordered by `position` (insert trigger; reordered only via the `reorder_budget_items` / `reorder_prospect_items` RPCs).
 - `budget_items.rejected` changes only via the `set_budget_item_rejected` RPC (planner or couple; a trigger refuses the team); `budgetTotal`, `budgetSections` and `marginsByGroup` skip rejected lines.
 - The budget PDF is built in the browser by `src/lib/budget-pdf.ts` from `budgetSections`.
 - Prospects (`prospects`, `prospect_budget_items`) are admin-only (`_admin/prospeccion*`) and become weddings only via the `convert_prospect_to_wedding` RPC.
@@ -58,5 +58,5 @@ use the editor.
 - Email links: `APP_URL`.
 - Wedding status colours: `WEDDING_STATUS_COLORS`; `cancelada` is a status, not a step (`WEDDING_STEPS`). PDF previews: `PdfThumbnail`.
 - Design change requests: `design_modifications` (admin sets status); counter `modificationUsage`, per piece name. `CostsPanel`, `ImportBudgetDialog`, `AddLineControls` serve weddings and prospects.
-- Invoices: `create_invoice` RPC; trigger numbers and locks on issue; issuer `studio_settings` (read: admin or issued-invoice viewers).
-- `supplier_prices` match: `rules.ts`.
+- Invoices: `create_invoice` RPC; trigger numbers and locks on issue; issuer `studio_settings` (read: admin, issued-invoice viewers). `supplier_prices` match: `rules.ts`.
+- UI text: Spanish in `tr()` (`src/lib/i18n.ts`), English in `translations/en.json` (tested), never at module scope; `labels.ts` has `es`/`en`; language: `profiles.lang`.

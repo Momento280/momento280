@@ -17,6 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { ImportBudgetDialog } from "@/components/wedding/budget-import";
 import { InvoicesSection } from "@/components/wedding/invoices-section";
 import { AddLineControls, type NewLine, type NewLineCost } from "@/components/add-line-controls";
+import { tr } from "@/lib/i18n";
 
 type Item = Tables<"budget_items">;
 
@@ -40,12 +41,14 @@ export function BudgetTab({
     emailNotificationsSoon();
     return qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] });
   };
-  const fail = () => toast.error("No se ha podido guardar el presupuesto.");
+  const fail = () => toast.error(tr("No se ha podido guardar el presupuesto."));
   const [importing, setImporting] = useState(false);
 
   const setIva = useMutation({
     mutationFn: async (iva_included: boolean) => {
-      const { error } = await supabase.from("budgets").upsert({ wedding_id: weddingId, iva_included }, { onConflict: "wedding_id" });
+      const { error } = await supabase
+        .from("budgets")
+        .upsert({ wedding_id: weddingId, iva_included }, { onConflict: "wedding_id" });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] }),
@@ -54,10 +57,16 @@ export function BudgetTab({
 
   const addItem = useMutation({
     mutationFn: async ({ line, cost }: { line: NewLine; cost: NewLineCost | null }) => {
-      const { data: row, error } = await supabase.from("budget_items").insert({ ...line, wedding_id: weddingId, quantity: 1 }).select("id").single();
+      const { data: row, error } = await supabase
+        .from("budget_items")
+        .insert({ ...line, wedding_id: weddingId, quantity: 1 })
+        .select("id")
+        .single();
       if (error) throw new Error(error.message);
       if (cost) {
-        const res = await supabase.from("budget_item_costs").insert({ ...cost, budget_item_id: row.id, cost_type: "proveedor", quantity: 1 });
+        const res = await supabase
+          .from("budget_item_costs")
+          .insert({ ...cost, budget_item_id: row.id, cost_type: "proveedor", quantity: 1 });
         if (res.error) throw new Error(res.error.message);
       }
     },
@@ -85,26 +94,38 @@ export function BudgetTab({
   });
   const reorder = useMutation({
     mutationFn: async (ids: string[]) => {
-      const { error } = await supabase.rpc("reorder_budget_items", { _wedding_id: weddingId, _ids: ids });
+      const { error } = await supabase.rpc("reorder_budget_items", {
+        _wedding_id: weddingId,
+        _ids: ids,
+      });
       if (error) throw new Error(error.message);
     },
-    onError: () => toast.error("No se ha podido guardar el orden."),
+    onError: () => toast.error(tr("No se ha podido guardar el orden.")),
     onSettled: () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] }),
   });
   const strike = useMutation({
     mutationFn: async (p: { id: string; rejected: boolean }) => {
-      const { error } = await supabase.rpc("set_budget_item_rejected", { _item_id: p.id, _rejected: p.rejected });
+      const { error } = await supabase.rpc("set_budget_item_rejected", {
+        _item_id: p.id,
+        _rejected: p.rejected,
+      });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] }),
-    onError: () => toast.error("No se ha podido cambiar la línea."),
+    onError: () => toast.error(tr("No se ha podido cambiar la línea.")),
   });
   const pdf = useMutation({
     mutationFn: async () => {
       if (!data) return;
-      await downloadBudgetPdf({ title: wedding.name, date: wedding.wedding_date, items: data.items, withVat: data.budget?.iva_included ?? false, filename: budgetPdfName(wedding.name) });
+      await downloadBudgetPdf({
+        title: wedding.name,
+        date: wedding.wedding_date,
+        items: data.items,
+        withVat: data.budget?.iva_included ?? false,
+        filename: budgetPdfName(wedding.name),
+      });
     },
-    onError: () => toast.error("No se ha podido generar el PDF."),
+    onError: () => toast.error(tr("No se ha podido generar el PDF.")),
   });
   const setStatus = useMutation({
     mutationFn: async (status: string) => {
@@ -117,13 +138,14 @@ export function BudgetTab({
       return status;
     },
     onSuccess: (status) => {
-      if (status === "enviado") toast.success("Presupuesto enviado. Planner y novios han sido avisados.");
+      if (status === "enviado")
+        toast.success(tr("Presupuesto enviado. Planner y novios han sido avisados."));
       void refresh();
     },
     onError: fail,
   });
 
-  if (!data) return <p className="text-sm text-muted-foreground">Cargando presupuesto…</p>;
+  if (!data) return <p className="text-sm text-muted-foreground">{tr("Cargando presupuesto…")}</p>;
   const { budget, items } = data;
   const saved = budget?.iva_included ?? false;
   const withVat = setIva.isPending ? (setIva.variables ?? saved) : saved;
@@ -134,53 +156,100 @@ export function BudgetTab({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-soft">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           {canEdit ? (
-            <SimpleSelect label="Estado del presupuesto" className="w-44" value={budget?.status ?? "borrador"} onChange={(s) => setStatus.mutate(s)} options={BUDGET_STATUSES} />
+            <SimpleSelect
+              label={tr("Estado del presupuesto")}
+              className="w-44"
+              value={budget?.status ?? "borrador"}
+              onChange={(s) => setStatus.mutate(s)}
+              options={BUDGET_STATUSES}
+            />
           ) : (
             <Pill tone="gold">{labelOf(BUDGET_STATUSES, budget?.status)}</Pill>
           )}
           {canEdit && (budget?.status ?? "borrador") === "borrador" && (
-            <Button variant="gold" disabled={items.length === 0 || setStatus.isPending} onClick={() => setStatus.mutate("enviado")}>
-              <Send /> Enviar presupuesto
+            <Button
+              variant="gold"
+              disabled={items.length === 0 || setStatus.isPending}
+              onClick={() => setStatus.mutate("enviado")}
+            >
+              <Send /> {tr("Enviar presupuesto")}
             </Button>
           )}
-          {budget?.sent_at && <span>Enviado: {formatDateTime(budget.sent_at)}</span>}
-          {budget?.accepted_at && <span>Aceptado: {formatDateTime(budget.accepted_at)}</span>}
-          <Button variant="outline" disabled={items.length === 0 || pdf.isPending} onClick={() => pdf.mutate()}>
-            <Download /> Descargar PDF
+          {budget?.sent_at && (
+            <span>
+              {tr("Enviado:")} {formatDateTime(budget.sent_at)}
+            </span>
+          )}
+          {budget?.accepted_at && (
+            <span>
+              {tr("Aceptado:")} {formatDateTime(budget.accepted_at)}
+            </span>
+          )}
+          <Button
+            variant="outline"
+            disabled={items.length === 0 || pdf.isPending}
+            onClick={() => pdf.mutate()}
+          >
+            <Download /> {tr("Descargar PDF")}
           </Button>
         </div>
         <div className="grid justify-items-end gap-1.5">
           {withVat && (
-            <dl className="grid grid-cols-[auto_auto] gap-x-4 text-right text-sm text-muted-foreground" data-testid="budget-vat">
-              <dt>Subtotal</dt>
+            <dl
+              className="grid grid-cols-[auto_auto] gap-x-4 text-right text-sm text-muted-foreground"
+              data-testid="budget-vat"
+            >
+              <dt>{tr("Subtotal")}</dt>
               <dd>{formatEUR(totals.subtotal)}</dd>
-              <dt>IVA (21%)</dt>
+              <dt>{tr("IVA (21%)")}</dt>
               <dd>{formatEUR(totals.vat)}</dd>
             </dl>
           )}
           <p className="flex items-baseline gap-2">
-            {withVat && <span className="text-sm text-muted-foreground">Total con IVA</span>}
+            {withVat && (
+              <span className="text-sm text-muted-foreground">{tr("Total con IVA")}</span>
+            )}
             <span className="font-display text-3xl" data-testid="budget-total">
               {formatEUR(totals.total)}
             </span>
           </p>
           {canEdit && (
             <label className="flex items-center gap-2 text-sm">
-              <Switch aria-label="Incluir IVA (21%)" checked={withVat} disabled={setIva.isPending} onCheckedChange={(on) => setIva.mutate(on)} />
-              Incluir IVA (21%)
+              <Switch
+                aria-label={tr("Incluir IVA (21%)")}
+                checked={withVat}
+                disabled={setIva.isPending}
+                onCheckedChange={(on) => setIva.mutate(on)}
+              />
+              {tr("Incluir IVA (21%)")}
             </label>
           )}
         </div>
       </div>
 
       {canStrike && items.length > 0 && (
-        <p className="text-sm text-muted-foreground">Si no queréis alguna línea, pulsad «Descartar»: quedará tachada y dejará de sumar en el total. Podéis recuperarla cuando queráis.</p>
+        <p className="text-sm text-muted-foreground">
+          {tr(
+            "Si no queréis alguna línea, pulsad «Descartar»: quedará tachada y dejará de sumar en el total. Podéis recuperarla cuando queráis.",
+          )}
+        </p>
       )}
       {canEdit && items.some((i) => i.rejected) && (
-        <p className="text-sm text-muted-foreground">Las líneas tachadas las ha descartado la planner o los novios: no suman en el total y solo ellos pueden recuperarlas.</p>
+        <p className="text-sm text-muted-foreground">
+          {tr(
+            "Las líneas tachadas las ha descartado la planner o los novios: no suman en el total y solo ellos pueden recuperarlas.",
+          )}
+        </p>
       )}
       {items.length === 0 ? (
-        <EmptyState title="Presupuesto vacío" hint={canEdit ? "Añade productos del catálogo o una línea libre." : "Todavía no hay conceptos."} />
+        <EmptyState
+          title={tr("Presupuesto vacío")}
+          hint={
+            canEdit
+              ? tr("Añade productos del catálogo o una línea libre.")
+              : tr("Todavía no hay conceptos.")
+          }
+        />
       ) : (
         <BudgetLines
           items={items}
@@ -188,18 +257,37 @@ export function BudgetTab({
           onUpdate={(id, patch) => updateItem.mutate({ id, patch })}
           onRemove={(id) => removeItem.mutate(id)}
           onReorder={(ids) => reorder.mutate(ids)}
-          {...(canStrike ? { onStrike: (id: string, rejected: boolean) => strike.mutate({ id, rejected }) } : {})}
+          {...(canStrike
+            ? { onStrike: (id: string, rejected: boolean) => strike.mutate({ id, rejected }) }
+            : {})}
         />
       )}
 
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
-          <AddLineControls products={products} onAdd={(line, cost) => addItem.mutate({ line, cost })} />
-          <Button variant="outline" onClick={() => addItem.mutate({ line: { name: "Nuevo concepto", description: null, unit_price: 0, product_id: null, category: null }, cost: null })}>
-            <Plus /> Línea libre
+          <AddLineControls
+            products={products}
+            onAdd={(line, cost) => addItem.mutate({ line, cost })}
+          />
+          <Button
+            variant="outline"
+            onClick={() =>
+              addItem.mutate({
+                line: {
+                  name: tr("Nuevo concepto"),
+                  description: null,
+                  unit_price: 0,
+                  product_id: null,
+                  category: null,
+                },
+                cost: null,
+              })
+            }
+          >
+            <Plus /> {tr("Línea libre")}
           </Button>
           <Button variant="outline" onClick={() => setImporting(true)}>
-            <FileUp /> Importar presupuesto
+            <FileUp /> {tr("Importar presupuesto")}
           </Button>
           {budget?.source_file_path && (
             <Button
@@ -207,15 +295,28 @@ export function BudgetTab({
               className="min-w-0 text-muted-foreground"
               onClick={() => {
                 const path = budget.source_file_path;
-                if (path) downloadMedia(path, budget.source_file_name || mediaFileName(path)).catch(() => toast.error("No se ha podido descargar el archivo."));
+                if (path)
+                  downloadMedia(path, budget.source_file_name || mediaFileName(path)).catch(() =>
+                    toast.error(tr("No se ha podido descargar el archivo.")),
+                  );
               }}
             >
-              <FileText /> <span className="truncate">Archivo original: {budget.source_file_name || mediaFileName(budget.source_file_path)}</span>
+              <FileText />{" "}
+              <span className="truncate">
+                {tr("Archivo original:")}{" "}
+                {budget.source_file_name || mediaFileName(budget.source_file_path)}
+              </span>
             </Button>
           )}
         </div>
       )}
-      <InvoicesSection weddingId={weddingId} weddingName={wedding.name} isAdmin={canEdit} budgetStatus={budget?.status ?? null} budgetIva={saved} />
+      <InvoicesSection
+        weddingId={weddingId}
+        weddingName={wedding.name}
+        isAdmin={canEdit}
+        budgetStatus={budget?.status ?? null}
+        budgetIva={saved}
+      />
       {canEdit && (
         <ImportBudgetDialog
           target={{ weddingId, previousFile: budget?.source_file_path ?? null }}

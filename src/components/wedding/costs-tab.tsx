@@ -6,27 +6,55 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { budgetItemCostsQuery, budgetQuery, suppliersQuery } from "@/lib/queries";
 import { COST_TYPES, UNIT_LABELS, labelOf } from "@/lib/labels";
-import { HOUR_RATE, budgetTotal, formatEUR, itemCostTotal, marginOf, type Margin } from "@/lib/rules";
+import {
+  HOUR_RATE,
+  budgetTotal,
+  formatEUR,
+  itemCostTotal,
+  marginOf,
+  type Margin,
+} from "@/lib/rules";
 import { EmptyState, Field, SimpleSelect } from "@/components/bits";
 import { MarginPill } from "@/components/wedding/margin-pill";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { tr } from "@/lib/i18n";
 
-type Item = { id: string; name: string; quantity: number; unit_price: number; rejected?: boolean | null };
+type Item = {
+  id: string;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  rejected?: boolean | null;
+};
 type CostTable = "budget_item_costs" | "prospect_item_costs";
-type CostRow = Omit<Tables<"budget_item_costs">, "id" | "budget_item_id" | "created_at" | "updated_at">;
+type CostRow = Omit<
+  Tables<"budget_item_costs">,
+  "id" | "budget_item_id" | "created_at" | "updated_at"
+>;
 /** A cost of a budget line, whichever table it is stored in. */
 export type Cost = CostRow & { id: string; item_id: string; supplier: { name: string } | null };
 
 async function saveCost(table: CostTable, itemId: string, id: string | null, row: CostRow) {
   const stamped = { ...row, updated_at: new Date().toISOString() };
   if (table === "budget_item_costs") {
-    return id ? supabase.from(table).update(stamped).eq("id", id) : supabase.from(table).insert({ ...row, budget_item_id: itemId });
+    return id
+      ? supabase.from(table).update(stamped).eq("id", id)
+      : supabase.from(table).insert({ ...row, budget_item_id: itemId });
   }
-  return id ? supabase.from(table).update(stamped).eq("id", id) : supabase.from(table).insert({ ...row, prospect_item_id: itemId });
+  return id
+    ? supabase.from(table).update(stamped).eq("id", id)
+    : supabase.from(table).insert({ ...row, prospect_item_id: itemId });
 }
 type Draft = {
   id: string | null;
@@ -45,7 +73,8 @@ const ICONS = { proveedor: Factory, horas: Clock, material: Package } as const;
 const NO_SUPPLIER = "none";
 
 function typeDefaults(type: string): Pick<Draft, "type" | "unit" | "price" | "supplier"> {
-  if (type === "horas") return { type, unit: "horas", price: HOUR_RATE.toFixed(2), supplier: NO_SUPPLIER };
+  if (type === "horas")
+    return { type, unit: "horas", price: HOUR_RATE.toFixed(2), supplier: NO_SUPPLIER };
   return { type, unit: "unidades", price: "", supplier: NO_SUPPLIER };
 }
 
@@ -57,20 +86,35 @@ export function CostsTab({ weddingId }: { weddingId: string }) {
   const qc = useQueryClient();
   const { data: budget } = useQuery(budgetQuery(weddingId));
   const { data: costs } = useQuery(budgetItemCostsQuery(weddingId));
-  if (!budget || !costs) return <p className="text-sm text-muted-foreground">Cargando costes…</p>;
+  if (!budget || !costs)
+    return <p className="text-sm text-muted-foreground">{tr("Cargando costes…")}</p>;
   return (
     <CostsPanel
       items={budget.items}
       costs={costs.map((c) => ({ ...c, item_id: c.budget_item_id }))}
       table="budget_item_costs"
-      emptyHint="Añade primero los conceptos en la pestaña Presupuesto; después podrás registrar lo que cuesta cada uno."
+      emptyHint={tr(
+        "Añade primero los conceptos en la pestaña Presupuesto; después podrás registrar lo que cuesta cada uno.",
+      )}
       onChanged={() => qc.invalidateQueries({ queryKey: ["weddings"] })}
     />
   );
 }
 
 /** What each budget line costs (supplier, hours, own material) and the margin it leaves. Team only. */
-export function CostsPanel({ items, costs, table, emptyHint, onChanged }: { items: Item[]; costs: Cost[]; table: CostTable; emptyHint: string; onChanged: () => unknown }) {
+export function CostsPanel({
+  items,
+  costs,
+  table,
+  emptyHint,
+  onChanged,
+}: {
+  items: Item[];
+  costs: Cost[];
+  table: CostTable;
+  emptyHint: string;
+  onChanged: () => unknown;
+}) {
   const { data: suppliers = [] } = useQuery(suppliersQuery);
   const [draft, setDraft] = useState<Draft | null>(null);
   const refresh = onChanged;
@@ -90,11 +134,11 @@ export function CostsPanel({ items, costs, table, emptyHint, onChanged }: { item
       if (res.error) throw new Error(res.error.message);
     },
     onSuccess: () => {
-      toast.success("Coste guardado.");
+      toast.success(tr("Coste guardado."));
       setDraft(null);
       void refresh();
     },
-    onError: () => toast.error("No se ha podido guardar el coste."),
+    onError: () => toast.error(tr("No se ha podido guardar el coste.")),
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
@@ -102,11 +146,11 @@ export function CostsPanel({ items, costs, table, emptyHint, onChanged }: { item
       if (error) throw new Error(error.message);
     },
     onSuccess: refresh,
-    onError: () => toast.error("No se ha podido quitar el coste."),
+    onError: () => toast.error(tr("No se ha podido quitar el coste.")),
   });
 
   if (items.length === 0) {
-    return <EmptyState title="Sin líneas de presupuesto" hint={emptyHint} />;
+    return <EmptyState title={tr("Sin líneas de presupuesto")} hint={emptyHint} />;
   }
 
   const pvpTotal = budgetTotal(items);
@@ -118,13 +162,19 @@ export function CostsPanel({ items, costs, table, emptyHint, onChanged }: { item
 
   return (
     <div className="grid gap-5">
-      <p className="text-sm text-muted-foreground">Información interna: solo la ve el equipo de Momento280.</p>
+      <p className="text-sm text-muted-foreground">
+        {tr("Información interna: solo la ve el equipo de Momento280.")}
+      </p>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="PVP total" value={formatEUR(pvpTotal)} testId="costs-pvp" />
-        <Stat label="Coste total" value={formatEUR(costTotal)} testId="costs-cost" />
-        <Stat label="Margen €" value={total ? formatEUR(total.margin) : "—"} testId="costs-margin" />
+        <Stat label={tr("PVP total")} value={formatEUR(pvpTotal)} testId="costs-pvp" />
+        <Stat label={tr("Coste total")} value={formatEUR(costTotal)} testId="costs-cost" />
+        <Stat
+          label={tr("Margen €")}
+          value={total ? formatEUR(total.margin) : "—"}
+          testId="costs-margin"
+        />
         <div className="rounded-xl border bg-card p-4 shadow-soft">
-          <dt className="eyebrow mb-2">Margen %</dt>
+          <dt className="eyebrow mb-2">{tr("Margen %")}</dt>
           <dd data-testid="costs-margin-pct">
             <MarginPill margin={total} className="px-3 py-1 text-base" />
           </dd>
@@ -132,7 +182,10 @@ export function CostsPanel({ items, costs, table, emptyHint, onChanged }: { item
       </dl>
       {total && withoutCosts > 0 && (
         <p className="text-sm text-muted-foreground">
-          {withoutCosts === 1 ? "Hay 1 línea sin costes registrados" : `Hay ${withoutCosts} líneas sin costes registrados`}: el margen real puede ser menor.
+          {withoutCosts === 1
+            ? tr("Hay 1 línea sin costes registrados")
+            : tr("Hay {0} líneas sin costes registrados", { 0: withoutCosts })}
+          {tr(": el margen real puede ser menor.")}
         </p>
       )}
 
@@ -143,7 +196,15 @@ export function CostsPanel({ items, costs, table, emptyHint, onChanged }: { item
             item={item}
             costs={costs.filter((c) => c.item_id === item.id)}
             onAdd={() =>
-              setDraft({ id: null, itemId: item.id, itemName: item.name, description: "", quantity: "1", notes: "", ...typeDefaults("proveedor") })
+              setDraft({
+                id: null,
+                itemId: item.id,
+                itemName: item.name,
+                description: "",
+                quantity: "1",
+                notes: "",
+                ...typeDefaults("proveedor"),
+              })
             }
             onEdit={(c) =>
               setDraft({
@@ -167,44 +228,92 @@ export function CostsPanel({ items, costs, table, emptyHint, onChanged }: { item
       <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl">{draft?.id ? "Editar coste" : "Añadir coste"}</DialogTitle>
+            <DialogTitle className="font-display text-2xl">
+              {draft?.id ? tr("Editar coste") : tr("Añadir coste")}
+            </DialogTitle>
             <DialogDescription>{draft?.itemName}</DialogDescription>
           </DialogHeader>
           {draft && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Tipo de coste" className={draft.type === "proveedor" ? "" : "sm:col-span-2"}>
-                <SimpleSelect label="Tipo de coste" value={draft.type} onChange={(type) => setDraft({ ...draft, ...typeDefaults(type) })} options={COST_TYPES} />
+              <Field
+                label={tr("Tipo de coste")}
+                className={draft.type === "proveedor" ? "" : "sm:col-span-2"}
+              >
+                <SimpleSelect
+                  label={tr("Tipo de coste")}
+                  value={draft.type}
+                  onChange={(type) => setDraft({ ...draft, ...typeDefaults(type) })}
+                  options={COST_TYPES}
+                />
               </Field>
               {draft.type === "proveedor" && (
-                <Field label="Proveedor">
+                <Field label={tr("Proveedor")}>
                   <SimpleSelect
-                    label="Proveedor"
+                    label={tr("Proveedor")}
                     value={draft.supplier}
                     onChange={(supplier) => setDraft({ ...draft, supplier })}
-                    options={[{ value: NO_SUPPLIER, label: "Sin especificar" }, ...suppliers.map((s) => ({ value: s.id, label: s.name }))]}
+                    options={[
+                      { value: NO_SUPPLIER, label: tr("Sin especificar") },
+                      ...suppliers.map((s) => ({ value: s.id, label: s.name })),
+                    ]}
                   />
                 </Field>
               )}
-              <Field label="Descripción" className="sm:col-span-2">
-                <Input aria-label="Descripción del coste" placeholder="Base de madera de pino" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+              <Field label={tr("Descripción")} className="sm:col-span-2">
+                <Input
+                  aria-label={tr("Descripción del coste")}
+                  placeholder={tr("Base de madera de pino")}
+                  value={draft.description}
+                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                />
               </Field>
-              <Field label="Cantidad">
-                <Input aria-label="Cantidad" type="number" min={0} step="0.25" value={draft.quantity} onChange={(e) => setDraft({ ...draft, quantity: e.target.value })} />
+              <Field label={tr("Cantidad")}>
+                <Input
+                  aria-label={tr("Cantidad")}
+                  type="number"
+                  min={0}
+                  step="0.25"
+                  value={draft.quantity}
+                  onChange={(e) => setDraft({ ...draft, quantity: e.target.value })}
+                />
               </Field>
-              <Field label="Unidad">
-                <SimpleSelect label="Unidad" value={draft.unit} onChange={(unit) => setDraft({ ...draft, unit })} options={UNIT_LABELS} />
+              <Field label={tr("Unidad")}>
+                <SimpleSelect
+                  label={tr("Unidad")}
+                  value={draft.unit}
+                  onChange={(unit) => setDraft({ ...draft, unit })}
+                  options={UNIT_LABELS}
+                />
               </Field>
-              <Field label="Precio unitario (€)" className="sm:col-span-2">
-                <Input aria-label="Precio unitario del coste" type="number" min={0} step="0.01" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
+              <Field label={tr("Precio unitario (€)")} className="sm:col-span-2">
+                <Input
+                  aria-label={tr("Precio unitario del coste")}
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={draft.price}
+                  onChange={(e) => setDraft({ ...draft, price: e.target.value })}
+                />
               </Field>
-              <Field label="Notas (opcional)" className="sm:col-span-2">
-                <Textarea aria-label="Notas del coste" rows={2} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+              <Field label={tr("Notas (opcional)")} className="sm:col-span-2">
+                <Textarea
+                  aria-label={tr("Notas del coste")}
+                  rows={2}
+                  value={draft.notes}
+                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                />
               </Field>
             </div>
           )}
           <DialogFooter>
-            <Button variant="gold" disabled={!draft || !draft.description.trim() || !quantityOk || !priceOk || save.isPending} onClick={() => draft && save.mutate(draft)}>
-              Guardar coste
+            <Button
+              variant="gold"
+              disabled={
+                !draft || !draft.description.trim() || !quantityOk || !priceOk || save.isPending
+              }
+              onClick={() => draft && save.mutate(draft)}
+            >
+              {tr("Guardar coste")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -249,37 +358,65 @@ function ItemCosts({
           <div className="min-w-0">
             <p className="truncate font-medium">{item.name}</p>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span>PVP {formatEUR(pvp)}</span>
-              <span>Coste {formatEUR(cost)}</span>
-              <span>Margen {margin ? formatEUR(margin.margin) : "—"}</span>
+              <span>
+                {tr("PVP")} {formatEUR(pvp)}
+              </span>
+              <span>
+                {tr("Coste")} {formatEUR(cost)}
+              </span>
+              <span>
+                {tr("Margen")} {margin ? formatEUR(margin.margin) : "—"}
+              </span>
               <MarginPill margin={margin} />
             </p>
           </div>
-          <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+          <ChevronDown
+            className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
+          />
         </CollapsibleTrigger>
         <CollapsibleContent className="border-t px-4 pt-3 pb-4">
           {costs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Todavía no hay costes para esta línea.</p>
+            <p className="text-sm text-muted-foreground">
+              {tr("Todavía no hay costes para esta línea.")}
+            </p>
           ) : (
             <ul className="grid gap-2">
               {costs.map((c) => {
                 const Icon = ICONS[c.cost_type as keyof typeof ICONS] ?? Package;
                 return (
-                  <li key={c.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-lg bg-secondary/50 p-3">
-                    <Icon className="mt-0.5 size-4 shrink-0 text-gold-deep" aria-label={labelOf(COST_TYPES, c.cost_type)} />
+                  <li
+                    key={c.id}
+                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-lg bg-secondary/50 p-3"
+                  >
+                    <Icon
+                      className="mt-0.5 size-4 shrink-0 text-gold-deep"
+                      aria-label={labelOf(COST_TYPES, c.cost_type)}
+                    />
                     <div className="min-w-0">
                       <p className="font-medium">{c.description}</p>
                       <p className="text-sm text-muted-foreground">
-                        {c.quantity} {labelOf(UNIT_LABELS, c.unit_label).toLowerCase()} × {formatEUR(c.unit_price)} = <span className="text-foreground">{formatEUR(itemCostTotal([c]))}</span>
+                        {c.quantity} {labelOf(UNIT_LABELS, c.unit_label).toLowerCase()} ×{" "}
+                        {formatEUR(c.unit_price)} ={" "}
+                        <span className="text-foreground">{formatEUR(itemCostTotal([c]))}</span>
                         {c.supplier ? ` · ${c.supplier.name}` : ""}
                       </p>
                       {c.notes && <p className="mt-1 text-sm text-muted-foreground">{c.notes}</p>}
                     </div>
                     <div className="flex shrink-0">
-                      <Button variant="ghost" size="icon" aria-label={`Editar ${c.description}`} onClick={() => onEdit(c)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={tr("Editar {0}", { 0: c.description })}
+                        onClick={() => onEdit(c)}
+                      >
                         <Pencil />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Quitar ${c.description}`} onClick={() => onRemove(c.id)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={tr("Quitar {0}", { 0: c.description })}
+                        onClick={() => onRemove(c.id)}
+                      >
                         <Trash2 />
                       </Button>
                     </div>
@@ -289,7 +426,7 @@ function ItemCosts({
             </ul>
           )}
           <Button variant="outline" className="mt-3" onClick={onAdd}>
-            <Plus /> Añadir coste
+            <Plus /> {tr("Añadir coste")}
           </Button>
         </CollapsibleContent>
       </Collapsible>

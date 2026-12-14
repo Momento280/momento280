@@ -92,6 +92,13 @@
       "when": 1797256147123,
       "tag": "0012_studio_settings_read_restricted",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797256493851,
+      "tag": "0013_profiles_lang",
+      "breakpoints": true
     }
   ]
 }

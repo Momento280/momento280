@@ -11,10 +11,16 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { tr } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/_admin/plantillas")({
   loader: ({ context }) => context.queryClient.ensureQueryData(templatesQuery),
-  head: () => ({ meta: [{ title: "Plantillas de email · Momento280" }, { name: "description", content: "Textos de los emails de seguimiento." }] }),
+  head: () => ({
+    meta: [
+      { title: tr("Plantillas de email · Momento280") },
+      { name: "description", content: tr("Textos de los emails de seguimiento.") },
+    ],
+  }),
   component: TemplatesPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -24,10 +30,12 @@ function TemplatesPage() {
   const { data: templates } = useSuspenseQuery(templatesQuery);
   return (
     <div>
-      <PageHeader eyebrow="Seguimiento" title="Plantillas de email" />
+      <PageHeader eyebrow={tr("Seguimiento")} title={tr("Plantillas de email")} />
       <p className="mb-6 max-w-2xl text-muted-foreground">
-        Estos textos se usan en los emails de seguimiento a los leads. Puedes usar las variables <Pill tone="gold">[nombre]</Pill> y{" "}
-        <Pill tone="gold">[fecha_boda]</Pill>.
+        {tr(
+          "Estos textos se usan en los emails de seguimiento a los leads. Puedes usar las variables",
+        )}{" "}
+        <Pill tone="gold">{"[nombre]"}</Pill> {tr("y")} <Pill tone="gold">{"[fecha_boda]"}</Pill>.
       </p>
       <div className="grid gap-6">
         {templates.map((t) => (
@@ -44,38 +52,58 @@ function TemplateEditor({ template }: { template: Tables<"email_templates"> }) {
   const [body, setBody] = useState(template.body);
   const save = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("email_templates").update({ subject: subject.trim(), body, updated_at: new Date().toISOString() }).eq("id", template.id);
+      const { error } = await supabase
+        .from("email_templates")
+        .update({ subject: subject.trim(), body, updated_at: new Date().toISOString() })
+        .eq("id", template.id);
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      toast.success("Plantilla guardada.");
+      toast.success(tr("Plantilla guardada."));
       void qc.invalidateQueries({ queryKey: ["templates"] });
     },
-    onError: () => toast.error("No se ha podido guardar la plantilla."),
+    onError: () => toast.error(tr("No se ha podido guardar la plantilla.")),
   });
   const sample = { nombre: "Elena", fecha_boda: "2027-05-08" };
   const dirty = subject !== template.subject || body !== template.body;
 
   return (
-    <section aria-label={template.name} className="grid gap-5 rounded-xl border bg-card p-5 shadow-soft lg:grid-cols-2">
+    <section
+      aria-label={template.name}
+      className="grid gap-5 rounded-xl border bg-card p-5 shadow-soft lg:grid-cols-2"
+    >
       <div className="grid content-start gap-4">
         <h2 className="text-2xl">{template.name}</h2>
-        <Field label="Asunto">
-          <Input aria-label={`Asunto de ${template.name}`} value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <Field label={tr("Asunto")}>
+          <Input
+            aria-label={tr("Asunto de {0}", { 0: template.name })}
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+          />
         </Field>
-        <Field label="Cuerpo">
-          <Textarea aria-label={`Cuerpo de ${template.name}`} rows={9} value={body} onChange={(e) => setBody(e.target.value)} />
+        <Field label={tr("Cuerpo")}>
+          <Textarea
+            aria-label={tr("Cuerpo de {0}", { 0: template.name })}
+            rows={9}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
         </Field>
         <div className="flex justify-end">
-          <Button disabled={!dirty || !subject.trim() || !body.trim() || save.isPending} onClick={() => save.mutate()}>
-            Guardar plantilla
+          <Button
+            disabled={!dirty || !subject.trim() || !body.trim() || save.isPending}
+            onClick={() => save.mutate()}
+          >
+            {tr("Guardar plantilla")}
           </Button>
         </div>
       </div>
       <div className="rounded-lg bg-secondary/60 p-5">
-        <p className="eyebrow mb-3">Vista previa</p>
+        <p className="eyebrow mb-3">{tr("Vista previa")}</p>
         <p className="font-medium">{renderTemplate(subject, sample)}</p>
-        <p className="mt-3 text-sm whitespace-pre-line text-foreground/80">{renderTemplate(body, sample)}</p>
+        <p className="mt-3 text-sm whitespace-pre-line text-foreground/80">
+          {renderTemplate(body, sample)}
+        </p>
       </div>
     </section>
   );

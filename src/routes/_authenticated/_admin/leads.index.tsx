@@ -15,11 +15,28 @@ import { Field, FileButton, PageHeader, Pill, SimpleSelect } from "@/components/
 import { Kanban } from "@/components/kanban";
 import { LeadForm, leadToValues, valuesToRow } from "@/components/lead-form";
 import { RouteError, RouteNotFound } from "@/components/route-states";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { tr } from "@/lib/i18n";
 
 const searchSchema = z.object({
   canal: z.string().optional(),
@@ -31,8 +48,16 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/_authenticated/_admin/leads/")({
   validateSearch: searchSchema,
   loader: ({ context }) =>
-    Promise.all([context.queryClient.ensureQueryData(leadsQuery), context.queryClient.ensureQueryData(usersQuery)]),
-  head: () => ({ meta: [{ title: "Leads · Momento280" }, { name: "description", content: "Pipeline de leads de Momento280." }] }),
+    Promise.all([
+      context.queryClient.ensureQueryData(leadsQuery),
+      context.queryClient.ensureQueryData(usersQuery),
+    ]),
+  head: () => ({
+    meta: [
+      { title: "Leads · Momento280" },
+      { name: "description", content: tr("Pipeline de leads de Momento280.") },
+    ],
+  }),
   component: LeadsPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -64,18 +89,23 @@ function LeadsPage() {
     mutationFn: async (p: { id: string; status: string; reason?: string }) => {
       const { error } = await supabase
         .from("leads")
-        .update({ status: p.status, ...(p.reason !== undefined ? { discard_reason: p.reason || null } : {}) })
+        .update({
+          status: p.status,
+          ...(p.reason !== undefined ? { discard_reason: p.reason || null } : {}),
+        })
         .eq("id", p.id);
       if (error) throw new Error(error.message);
     },
     onMutate: async (p) => {
       await qc.cancelQueries({ queryKey: ["leads"] });
-      qc.setQueryData(leadsQuery.queryKey, (old) => old?.map((l) => (l.id === p.id ? { ...l, status: p.status } : l)));
+      qc.setQueryData(leadsQuery.queryKey, (old) =>
+        old?.map((l) => (l.id === p.id ? { ...l, status: p.status } : l)),
+      );
     },
     onSuccess: (_data, p) => {
       if (p.status === "presupuesto_enviado") budgetEmail.mutate(p.id);
     },
-    onError: () => toast.error("No se ha podido mover el lead."),
+    onError: () => toast.error(tr("No se ha podido mover el lead.")),
     onSettled: () => qc.invalidateQueries({ queryKey: ["leads"] }),
   });
 
@@ -87,12 +117,12 @@ function LeadsPage() {
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      toast.success("Lead creado.");
+      toast.success(tr("Lead creado."));
       setCreating(false);
       setFiles([]);
       void qc.invalidateQueries({ queryKey: ["leads"] });
     },
-    onError: () => toast.error("No se ha podido crear el lead."),
+    onError: () => toast.error(tr("No se ha podido crear el lead.")),
   });
 
   const remove = useMutation({
@@ -101,8 +131,13 @@ function LeadsPage() {
       await deleteLeads([target.id]);
       return 1;
     },
-    onSuccess: (count, target) => toast.success(target === "demo" ? `Datos de prueba eliminados (${count}).` : "Lead eliminado."),
-    onError: () => toast.error("No se ha podido eliminar."),
+    onSuccess: (count, target) =>
+      toast.success(
+        target === "demo"
+          ? tr("Datos de prueba eliminados ({0}).", { 0: count })
+          : tr("Lead eliminado."),
+      ),
+    onError: () => toast.error(tr("No se ha podido eliminar.")),
     onSettled: () => qc.invalidateQueries({ queryKey: ["leads"] }),
   });
 
@@ -114,38 +149,65 @@ function LeadsPage() {
   }
 
   const setFilter = (key: "canal" | "planner" | "desde" | "hasta", value: string) =>
-    navigate({ to: ".", search: (prev) => ({ ...prev, [key]: value && value !== "todos" ? value : undefined }), replace: true });
+    navigate({
+      to: ".",
+      search: (prev) => ({ ...prev, [key]: value && value !== "todos" ? value : undefined }),
+      replace: true,
+    });
 
   return (
     <div>
-      <PageHeader eyebrow="Pipeline" title="Leads">
+      <PageHeader eyebrow={tr("Pipeline")} title={tr("Leads")}>
         {demoLeads.length > 0 && (
-          <Button variant="outline" className="text-destructive hover:text-destructive" disabled={remove.isPending} onClick={() => setRemoving("demo")}>
-            <Trash2 /> Eliminar datos de prueba
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            disabled={remove.isPending}
+            onClick={() => setRemoving("demo")}
+          >
+            <Trash2 /> {tr("Eliminar datos de prueba")}
           </Button>
         )}
         <Button variant="gold" onClick={() => setCreating(true)}>
-          <Plus /> Nuevo lead
+          <Plus /> {tr("Nuevo lead")}
         </Button>
       </PageHeader>
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Field label="Canal">
-          <SimpleSelect label="Filtrar por canal" value={search.canal ?? "todos"} onChange={(v) => setFilter("canal", v)} options={[{ value: "todos", label: "Todos los canales" }, ...LEAD_SOURCES]} />
-        </Field>
-        <Field label="Planner">
+        <Field label={tr("Canal")}>
           <SimpleSelect
-            label="Filtrar por planner"
-            value={search.planner ?? "todos"}
-            onChange={(v) => setFilter("planner", v)}
-            options={[{ value: "todos", label: "Todas las planners" }, ...planners.map((p) => ({ value: p.id, label: p.full_name }))]}
+            label={tr("Filtrar por canal")}
+            value={search.canal ?? "todos"}
+            onChange={(v) => setFilter("canal", v)}
+            options={[{ value: "todos", label: tr("Todos los canales") }, ...LEAD_SOURCES]}
           />
         </Field>
-        <Field label="Boda desde">
-          <Input aria-label="Boda desde" type="date" value={search.desde ?? ""} onChange={(e) => setFilter("desde", e.target.value)} />
+        <Field label={tr("Planner")}>
+          <SimpleSelect
+            label={tr("Filtrar por planner")}
+            value={search.planner ?? "todos"}
+            onChange={(v) => setFilter("planner", v)}
+            options={[
+              { value: "todos", label: tr("Todas las planners") },
+              ...planners.map((p) => ({ value: p.id, label: p.full_name })),
+            ]}
+          />
         </Field>
-        <Field label="Boda hasta">
-          <Input aria-label="Boda hasta" type="date" value={search.hasta ?? ""} onChange={(e) => setFilter("hasta", e.target.value)} />
+        <Field label={tr("Boda desde")}>
+          <Input
+            aria-label={tr("Boda desde")}
+            type="date"
+            value={search.desde ?? ""}
+            onChange={(e) => setFilter("desde", e.target.value)}
+          />
+        </Field>
+        <Field label={tr("Boda hasta")}>
+          <Input
+            aria-label={tr("Boda hasta")}
+            type="date"
+            value={search.hasta ?? ""}
+            onChange={(e) => setFilter("hasta", e.target.value)}
+          />
         </Field>
       </div>
 
@@ -161,8 +223,8 @@ function LeadsPage() {
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl">Nuevo lead</DialogTitle>
-            <DialogDescription>Registra un contacto entrante.</DialogDescription>
+            <DialogTitle className="font-display text-2xl">{tr("Nuevo lead")}</DialogTitle>
+            <DialogDescription>{tr("Registra un contacto entrante.")}</DialogDescription>
           </DialogHeader>
           <LeadForm
             initial={leadToValues(null)}
@@ -171,11 +233,19 @@ function LeadsPage() {
             footer={
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <FileButton label="Adjuntar imágenes" multiple onFiles={(f) => setFiles((p) => [...p, ...f])} />
-                  {files.length > 0 && <span className="text-sm text-muted-foreground">{files.length} imagen(es)</span>}
+                  <FileButton
+                    label={tr("Adjuntar imágenes")}
+                    multiple
+                    onFiles={(f) => setFiles((p) => [...p, ...f])}
+                  />
+                  {files.length > 0 && (
+                    <span className="text-sm text-muted-foreground">
+                      {files.length} {tr("imagen(es)")}
+                    </span>
+                  )}
                 </div>
                 <Button type="submit" disabled={create.isPending}>
-                  Crear lead
+                  {tr("Crear lead")}
                 </Button>
               </div>
             }
@@ -187,23 +257,28 @@ function LeadsPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="font-display text-2xl">
-              {removing === "demo" ? "Eliminar datos de prueba" : `Eliminar a ${removing?.contact_name ?? ""}`}
+              {removing === "demo"
+                ? tr("Eliminar datos de prueba")
+                : tr("Eliminar a {0}", { 0: removing?.contact_name ?? "" })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {removing === "demo"
-                ? `Se eliminarán los ${demoLeads.length} leads de prueba (${demoLeads.map((l) => l.contact_name).join(", ")}) con su historial. Esta acción no se puede deshacer.`
-                : "¿Seguro que quieres eliminar este lead? Esta acción no se puede deshacer."}
+                ? tr(
+                    "Se eliminarán los {0} leads de prueba ({1}) con su historial. Esta acción no se puede deshacer.",
+                    { 0: demoLeads.length, 1: demoLeads.map((l) => l.contact_name).join(", ") },
+                  )
+                : tr("¿Seguro que quieres eliminar este lead? Esta acción no se puede deshacer.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel>{tr("Cancelar")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 if (removing) remove.mutate(removing);
               }}
             >
-              {removing === "demo" ? "Eliminar datos de prueba" : "Eliminar"}
+              {removing === "demo" ? tr("Eliminar datos de prueba") : tr("Eliminar")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -212,21 +287,29 @@ function LeadsPage() {
       <Dialog open={discard !== null} onOpenChange={(o) => !o && setDiscard(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl">Descartar lead</DialogTitle>
-            <DialogDescription>Anota el motivo para tenerlo de referencia.</DialogDescription>
+            <DialogTitle className="font-display text-2xl">{tr("Descartar lead")}</DialogTitle>
+            <DialogDescription>
+              {tr("Anota el motivo para tenerlo de referencia.")}
+            </DialogDescription>
           </DialogHeader>
-          <Textarea aria-label="Motivo de descarte" rows={3} value={discard?.reason ?? ""} onChange={(e) => setDiscard((d) => (d ? { ...d, reason: e.target.value } : d))} />
+          <Textarea
+            aria-label={tr("Motivo de descarte")}
+            rows={3}
+            value={discard?.reason ?? ""}
+            onChange={(e) => setDiscard((d) => (d ? { ...d, reason: e.target.value } : d))}
+          />
           <DialogFooter>
             <Button variant="outline" onClick={() => setDiscard(null)}>
-              Cancelar
+              {tr("Cancelar")}
             </Button>
             <Button
               onClick={() => {
-                if (discard) move.mutate({ id: discard.id, status: "descartado", reason: discard.reason });
+                if (discard)
+                  move.mutate({ id: discard.id, status: "descartado", reason: discard.reason });
                 setDiscard(null);
               }}
             >
-              Descartar
+              {tr("Descartar")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -241,8 +324,8 @@ function LeadCard({ lead, onDelete }: { lead: Lead; onDelete: () => void }) {
       <LeadCardLink lead={lead} />
       <button
         type="button"
-        aria-label={`Eliminar a ${lead.contact_name}`}
-        title="Eliminar"
+        aria-label={tr("Eliminar a {0}", { 0: lead.contact_name })}
+        title={tr("Eliminar")}
         onClick={onDelete}
         className="absolute top-2 right-2 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
       >
@@ -268,13 +351,17 @@ function LeadCardLink({ lead }: { lead: Lead }) {
       </p>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <Pill>{labelOf(LEAD_SOURCES, lead.source)}</Pill>
-        {lead.is_demo && <Pill tone="gold">Prueba</Pill>}
+        {lead.is_demo && <Pill tone="gold">{tr("Prueba")}</Pill>}
         {stale ? (
           <Pill tone="red">
-            <AlertCircle className="size-3" /> {days} días sin actividad
+            <AlertCircle className="size-3" /> {days} {tr("días sin actividad")}
           </Pill>
         ) : (
-          <span className="text-xs text-muted-foreground">{days === 0 ? "Actividad hoy" : `${days} ${days === 1 ? "día" : "días"} sin actividad`}</span>
+          <span className="text-xs text-muted-foreground">
+            {days === 0
+              ? tr("Actividad hoy")
+              : tr("{0} {1} sin actividad", { 0: days, 1: days === 1 ? tr("día") : tr("días") })}
+          </span>
         )}
       </div>
     </Link>

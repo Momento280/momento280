@@ -1,11 +1,31 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Heart, Mail, MessageCircle, Phone, Plus, StickyNote, Trash2, Users, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  Heart,
+  Mail,
+  MessageCircle,
+  Phone,
+  Plus,
+  StickyNote,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useBudgetEmail } from "@/hooks/use-budget-email";
-import { leadEmailsQuery, leadQuery, leadsQuery, templatesQuery, usersQuery, type AppUser, type Lead } from "@/lib/queries";
+import {
+  leadEmailsQuery,
+  leadQuery,
+  leadsQuery,
+  templatesQuery,
+  usersQuery,
+  type AppUser,
+  type Lead,
+} from "@/lib/queries";
 import { ACTIVITY_TYPES, LEAD_SOURCES, LEAD_STATUSES, labelOf } from "@/lib/labels";
 import { daysWithoutActivity, formatDateTime, isStaleLead, renderTemplate } from "@/lib/rules";
 import { deleteLeads } from "@/lib/leads";
@@ -13,11 +33,28 @@ import { copyImage, removeImages, uploadImage } from "@/lib/media";
 import { Field, FileButton, MediaImage, Pill, SimpleSelect } from "@/components/bits";
 import { LeadForm, leadToValues, valuesToRow } from "@/components/lead-form";
 import { RouteError, RouteNotFound } from "@/components/route-states";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { tr } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/_admin/leads/$leadId")({
   loader: async ({ context, params }) => {
@@ -33,9 +70,17 @@ export const Route = createFileRoute("/_authenticated/_admin/leads/$leadId")({
   notFoundComponent: RouteNotFound,
 });
 
-type LeadData = NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof leadQuery>["queryFn"]>>>>;
+type LeadData = NonNullable<
+  Awaited<ReturnType<NonNullable<ReturnType<typeof leadQuery>["queryFn"]>>>
+>;
 
-const ICONS = { llamada: Phone, email: Mail, whatsapp: MessageCircle, reunion: Users, nota: StickyNote } as const;
+const ICONS = {
+  llamada: Phone,
+  email: Mail,
+  whatsapp: MessageCircle,
+  reunion: Users,
+  nota: StickyNote,
+} as const;
 
 function LeadPage() {
   const { leadId } = Route.useParams();
@@ -62,26 +107,32 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
       if (error) throw new Error(error.message);
     },
     onSuccess: (_data, patch) => {
-      toast.success("Lead guardado.");
+      toast.success(tr("Lead guardado."));
       void refresh();
       if (patch.status === "presupuesto_enviado") budgetEmail.mutate(lead.id);
     },
-    onError: () => toast.error("No se ha podido guardar."),
+    onError: () => toast.error(tr("No se ha podido guardar.")),
   });
 
   const addImages = useMutation({
     mutationFn: async (files: File[]) => {
       const paths = await Promise.all(files.map((f) => uploadImage(`leads/${lead.id}`, f)));
-      const { error } = await supabase.from("leads").update({ images: [...lead.images, ...paths] }).eq("id", lead.id);
+      const { error } = await supabase
+        .from("leads")
+        .update({ images: [...lead.images, ...paths] })
+        .eq("id", lead.id);
       if (error) throw new Error(error.message);
     },
     onSuccess: refresh,
-    onError: () => toast.error("No se han podido subir las imágenes."),
+    onError: () => toast.error(tr("No se han podido subir las imágenes.")),
   });
 
   const removeImage = useMutation({
     mutationFn: async (path: string) => {
-      const { error } = await supabase.from("leads").update({ images: lead.images.filter((p) => p !== path) }).eq("id", lead.id);
+      const { error } = await supabase
+        .from("leads")
+        .update({ images: lead.images.filter((p) => p !== path) })
+        .eq("id", lead.id);
       if (error) throw new Error(error.message);
       await removeImages([path]);
     },
@@ -91,35 +142,49 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
   const remove = useMutation({
     mutationFn: () => deleteLeads([lead.id]),
     onSuccess: async () => {
-      toast.success("Lead eliminado.");
+      toast.success(tr("Lead eliminado."));
       await navigate({ to: "/leads" });
       qc.removeQueries({ queryKey: ["leads", lead.id] });
       void qc.invalidateQueries({ queryKey: leadsQuery.queryKey, exact: true });
     },
-    onError: () => toast.error("No se ha podido eliminar el lead."),
+    onError: () => toast.error(tr("No se ha podido eliminar el lead.")),
   });
 
   const days = daysWithoutActivity(lead);
 
   return (
     <div>
-      <Link to="/leads" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Leads
+      <Link
+        to="/leads"
+        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> {tr("Leads")}
       </Link>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="eyebrow mb-1">Lead · {labelOf(LEAD_SOURCES, lead.source)}</p>
+          <p className="eyebrow mb-1">
+            {tr("Lead ·")} {labelOf(LEAD_SOURCES, lead.source)}
+          </p>
           <h1 className="text-4xl">{lead.contact_name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span>Entrada: {formatDateTime(lead.created_at)}</span>
+            <span>
+              {tr("Entrada:")} {formatDateTime(lead.created_at)}
+            </span>
             <span>·</span>
-            <span>Último contacto: {lead.last_contact_at ? formatDateTime(lead.last_contact_at) : "ninguno"}</span>
-            {isStaleLead(lead) && <Pill tone="red">{days} días sin actividad</Pill>}
+            <span>
+              {tr("Último contacto:")}{" "}
+              {lead.last_contact_at ? formatDateTime(lead.last_contact_at) : "ninguno"}
+            </span>
+            {isStaleLead(lead) && (
+              <Pill tone="red">
+                {days} {tr("días sin actividad")}
+              </Pill>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SimpleSelect
-            label="Estado del lead"
+            label={tr("Estado del lead")}
             className="w-52"
             value={lead.status}
             onChange={(status) => update.mutate({ status })}
@@ -129,16 +194,21 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
             (wedding ? (
               <Button asChild variant="outline">
                 <Link to="/bodas/$bodaId" params={{ bodaId: wedding.id }}>
-                  <Heart /> Ver {wedding.name}
+                  <Heart /> {tr("Ver")} {wedding.name}
                 </Link>
               </Button>
             ) : (
               <Button variant="gold" onClick={() => setConvertOpen(true)}>
-                <Heart /> Crear proyecto de boda
+                <Heart /> {tr("Crear proyecto de boda")}
               </Button>
             ))}
-          <Button variant="outline" className="text-destructive hover:text-destructive" disabled={remove.isPending} onClick={() => setRemoveOpen(true)}>
-            <Trash2 /> Eliminar
+          <Button
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            disabled={remove.isPending}
+            onClick={() => setRemoveOpen(true)}
+          >
+            <Trash2 /> {tr("Eliminar")}
           </Button>
         </div>
       </div>
@@ -146,7 +216,7 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-6">
           <section className="rounded-xl border bg-card p-5 shadow-soft">
-            <h2 className="mb-4 text-2xl">Datos del lead</h2>
+            <h2 className="mb-4 text-2xl">{tr("Datos del lead")}</h2>
             <LeadForm
               key={lead.id + lead.status}
               initial={leadToValues(lead)}
@@ -156,7 +226,7 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
               footer={
                 <div className="flex justify-end">
                   <Button type="submit" disabled={update.isPending}>
-                    Guardar cambios
+                    {tr("Guardar cambios")}
                   </Button>
                 </div>
               }
@@ -165,19 +235,30 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
 
           <section className="rounded-xl border bg-card p-5 shadow-soft">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl">Imágenes del primer contacto</h2>
-              <FileButton label="Subir imágenes" multiple disabled={addImages.isPending} onFiles={(f) => addImages.mutate(f)} />
+              <h2 className="text-2xl">{tr("Imágenes del primer contacto")}</h2>
+              <FileButton
+                label={tr("Subir imágenes")}
+                multiple
+                disabled={addImages.isPending}
+                onFiles={(f) => addImages.mutate(f)}
+              />
             </div>
             {lead.images.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Todavía no hay imágenes de inspiración.</p>
+              <p className="text-sm text-muted-foreground">
+                {tr("Todavía no hay imágenes de inspiración.")}
+              </p>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {lead.images.map((p) => (
                   <div key={p} className="group relative">
-                    <MediaImage path={p} alt="Inspiración del lead" className="aspect-square w-full rounded-lg" />
+                    <MediaImage
+                      path={p}
+                      alt={tr("Inspiración del lead")}
+                      className="aspect-square w-full rounded-lg"
+                    />
                     <button
                       type="button"
-                      aria-label="Quitar imagen"
+                      aria-label={tr("Quitar imagen")}
                       onClick={() => removeImage.mutate(p)}
                       className="absolute top-1.5 right-1.5 rounded-full bg-background/90 p-1 shadow-sm"
                     >
@@ -194,12 +275,14 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
 
         <section className="content-start rounded-xl border bg-card p-5 shadow-soft">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-2xl">Seguimiento</h2>
+            <h2 className="text-2xl">{tr("Seguimiento")}</h2>
             <Button onClick={() => setActivityOpen(true)}>
-              <Plus /> Registrar actividad
+              <Plus /> {tr("Registrar actividad")}
             </Button>
           </div>
-          {activities.length === 0 && <p className="text-sm text-muted-foreground">Sin actividad registrada.</p>}
+          {activities.length === 0 && (
+            <p className="text-sm text-muted-foreground">{tr("Sin actividad registrada.")}</p>
+          )}
           <ol className="relative grid gap-5 border-l border-border pl-5">
             {activities.map((a) => {
               const Icon = ICONS[a.type as keyof typeof ICONS] ?? StickyNote;
@@ -224,20 +307,32 @@ function LeadView({ data, planners }: { data: LeadData; planners: AppUser[] }) {
       <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display text-2xl">Eliminar a {lead.contact_name}</AlertDialogTitle>
-            <AlertDialogDescription>¿Seguro que quieres eliminar este lead? Esta acción no se puede deshacer.</AlertDialogDescription>
+            <AlertDialogTitle className="font-display text-2xl">
+              {tr("Eliminar a")} {lead.contact_name}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("¿Seguro que quieres eliminar este lead? Esta acción no se puede deshacer.")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => remove.mutate()}>
-              Eliminar
+            <AlertDialogCancel>{tr("Cancelar")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => remove.mutate()}
+            >
+              {tr("Eliminar")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <ActivityDialog leadId={lead.id} open={activityOpen} onOpenChange={setActivityOpen} />
-      <ConvertDialog lead={lead} planners={planners} open={convertOpen} onOpenChange={setConvertOpen} />
+      <ConvertDialog
+        lead={lead}
+        planners={planners}
+        open={convertOpen}
+        onOpenChange={setConvertOpen}
+      />
     </div>
   );
 }
@@ -248,49 +343,77 @@ function nowLocal(): string {
   return d.toISOString().slice(0, 16);
 }
 
-function ActivityDialog({ leadId, open, onOpenChange }: { leadId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+function ActivityDialog({
+  leadId,
+  open,
+  onOpenChange,
+}: {
+  leadId: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const qc = useQueryClient();
   const [type, setType] = useState("llamada");
   const [description, setDescription] = useState("");
   const [when, setWhen] = useState(nowLocal);
   const save = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase
-        .from("lead_activities")
-        .insert({ lead_id: leadId, type, description: description.trim(), occurred_at: new Date(when).toISOString() });
+      const { error } = await supabase.from("lead_activities").insert({
+        lead_id: leadId,
+        type,
+        description: description.trim(),
+        occurred_at: new Date(when).toISOString(),
+      });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      toast.success("Actividad registrada.");
+      toast.success(tr("Actividad registrada."));
       setDescription("");
       onOpenChange(false);
       void qc.invalidateQueries({ queryKey: ["leads"] });
     },
-    onError: () => toast.error("No se ha podido registrar."),
+    onError: () => toast.error(tr("No se ha podido registrar.")),
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Registrar actividad</DialogTitle>
-          <DialogDescription>Queda guardada en el historial y actualiza el último contacto.</DialogDescription>
+          <DialogTitle className="font-display text-2xl">{tr("Registrar actividad")}</DialogTitle>
+          <DialogDescription>
+            {tr("Queda guardada en el historial y actualiza el último contacto.")}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Tipo">
-              <SimpleSelect label="Tipo de actividad" value={type} onChange={setType} options={ACTIVITY_TYPES} />
+            <Field label={tr("Tipo")}>
+              <SimpleSelect
+                label={tr("Tipo de actividad")}
+                value={type}
+                onChange={setType}
+                options={ACTIVITY_TYPES}
+              />
             </Field>
-            <Field label="Fecha y hora">
-              <Input aria-label="Fecha y hora" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            <Field label={tr("Fecha y hora")}>
+              <Input
+                aria-label={tr("Fecha y hora")}
+                type="datetime-local"
+                value={when}
+                onChange={(e) => setWhen(e.target.value)}
+              />
             </Field>
           </div>
-          <Field label="Resumen">
-            <Textarea aria-label="Resumen" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Field label={tr("Resumen")}>
+            <Textarea
+              aria-label={tr("Resumen")}
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </Field>
         </div>
         <DialogFooter>
           <Button disabled={!description.trim() || save.isPending} onClick={() => save.mutate()}>
-            Guardar actividad
+            {tr("Guardar actividad")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -298,17 +421,31 @@ function ActivityDialog({ leadId, open, onOpenChange }: { leadId: string; open: 
   );
 }
 
-function ConvertDialog({ lead, planners, open, onOpenChange }: { lead: Lead; planners: AppUser[]; open: boolean; onOpenChange: (o: boolean) => void }) {
+function ConvertDialog({
+  lead,
+  planners,
+  open,
+  onOpenChange,
+}: {
+  lead: Lead;
+  planners: AppUser[];
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState(`Boda ${lead.contact_name}`);
   const [date, setDate] = useState(lead.wedding_date ?? "");
-  const [guests, setGuests] = useState(lead.guests_estimate != null ? String(lead.guests_estimate) : "");
+  const [guests, setGuests] = useState(
+    lead.guests_estimate != null ? String(lead.guests_estimate) : "",
+  );
   const [planner, setPlanner] = useState(lead.planner_id ?? "none");
   const create = useMutation({
     mutationFn: async () => {
       const id = crypto.randomUUID();
-      const moodboard = await Promise.all(lead.images.map((p) => copyImage(p, `weddings/${id}/moodboard`)));
+      const moodboard = await Promise.all(
+        lead.images.map((p) => copyImage(p, `weddings/${id}/moodboard`)),
+      );
       const { error } = await supabase.from("weddings").insert({
         id,
         name: name.trim(),
@@ -322,41 +459,67 @@ function ConvertDialog({ lead, planners, open, onOpenChange }: { lead: Lead; pla
       return id;
     },
     onSuccess: (id) => {
-      toast.success("Proyecto de boda creado.");
+      toast.success(tr("Proyecto de boda creado."));
       void qc.invalidateQueries();
       void navigate({ to: "/bodas/$bodaId", params: { bodaId: id } });
     },
-    onError: () => toast.error("No se ha podido crear la boda."),
+    onError: () => toast.error(tr("No se ha podido crear la boda.")),
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Crear proyecto de boda</DialogTitle>
-          <DialogDescription>Datos rellenados a partir del lead. El moodboard se copia a la boda.</DialogDescription>
+          <DialogTitle className="font-display text-2xl">
+            {tr("Crear proyecto de boda")}
+          </DialogTitle>
+          <DialogDescription>
+            {tr("Datos rellenados a partir del lead. El moodboard se copia a la boda.")}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nombre de la boda" className="sm:col-span-2">
-            <Input aria-label="Nombre de la boda" value={name} onChange={(e) => setName(e.target.value)} />
+          <Field label={tr("Nombre de la boda")} className="sm:col-span-2">
+            <Input
+              aria-label={tr("Nombre de la boda")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </Field>
-          <Field label="Fecha de la boda">
-            <Input aria-label="Fecha de la boda" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Field label={tr("Fecha de la boda")}>
+            <Input
+              aria-label={tr("Fecha de la boda")}
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
           </Field>
-          <Field label="Invitados">
-            <Input aria-label="Invitados" type="number" min={0} value={guests} onChange={(e) => setGuests(e.target.value)} />
+          <Field label={tr("Invitados")}>
+            <Input
+              aria-label={tr("Invitados")}
+              type="number"
+              min={0}
+              value={guests}
+              onChange={(e) => setGuests(e.target.value)}
+            />
           </Field>
-          <Field label="Wedding planner" className="sm:col-span-2">
+          <Field label={tr("Wedding planner")} className="sm:col-span-2">
             <SimpleSelect
-              label="Wedding planner"
+              label={tr("Wedding planner")}
               value={planner}
               onChange={setPlanner}
-              options={[{ value: "none", label: "Sin planner" }, ...planners.map((p) => ({ value: p.id, label: p.full_name }))]}
+              options={[
+                { value: "none", label: tr("Sin planner") },
+                ...planners.map((p) => ({ value: p.id, label: p.full_name })),
+              ]}
             />
           </Field>
         </div>
         <DialogFooter>
-          <Button variant="gold" disabled={!name.trim() || !date || create.isPending} onClick={() => create.mutate()}>
-            Crear boda
+          <Button
+            variant="gold"
+            disabled={!name.trim() || !date || create.isPending}
+            onClick={() => create.mutate()}
+          >
+            {tr("Crear boda")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -376,35 +539,49 @@ function FollowupEmail({ lead }: { lead: Lead }) {
   return (
     <section className="rounded-xl border bg-card p-5 shadow-soft">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl">Email de seguimiento</h2>
-        <SimpleSelect label="Plantilla" className="w-56" value={tpl.key} onChange={setKey} options={templates.map((t) => ({ value: t.key, label: t.name }))} />
+        <h2 className="text-2xl">{tr("Email de seguimiento")}</h2>
+        <SimpleSelect
+          label={tr("Plantilla")}
+          className="w-56"
+          value={tpl.key}
+          onChange={setKey}
+          options={templates.map((t) => ({ value: t.key, label: t.name }))}
+        />
       </div>
       {sent.length > 0 && (
-        <ul aria-label="Emails enviados automáticamente" className="mb-4 grid gap-1 text-sm text-muted-foreground">
+        <ul
+          aria-label={tr("Emails enviados automáticamente")}
+          className="mb-4 grid gap-1 text-sm text-muted-foreground"
+        >
           {sent.map((e) => (
             <li key={e.id}>
-              Enviado automáticamente: {templates.find((t) => t.key === e.template)?.name ?? e.template}
+              {tr("Enviado automáticamente:")}{" "}
+              {templates.find((t) => t.key === e.template)?.name ?? e.template}
               {e.sent_at ? ` · ${formatDateTime(e.sent_at)}` : ""}
             </li>
           ))}
         </ul>
       )}
       <p className="text-sm font-medium">{subject}</p>
-      <p className="mt-2 rounded-lg bg-secondary/60 p-4 text-sm whitespace-pre-line text-foreground/80">{body}</p>
+      <p className="mt-2 rounded-lg bg-secondary/60 p-4 text-sm whitespace-pre-line text-foreground/80">
+        {body}
+      </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
           variant="outline"
           onClick={async () => {
             await navigator.clipboard.writeText(`${subject}\n\n${body}`);
-            toast.success("Texto copiado.");
+            toast.success(tr("Texto copiado."));
           }}
         >
-          <Copy /> Copiar texto
+          <Copy /> {tr("Copiar texto")}
         </Button>
         {lead.email && (
           <Button asChild variant="outline">
-            <a href={`mailto:${lead.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>
-              <Mail /> Abrir en mi correo
+            <a
+              href={`mailto:${lead.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
+            >
+              <Mail /> {tr("Abrir en mi correo")}
             </a>
           </Button>
         )}

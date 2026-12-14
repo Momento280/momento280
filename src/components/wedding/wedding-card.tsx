@@ -3,6 +3,7 @@ import { CalendarHeart, Users } from "lucide-react";
 import type { Wedding } from "@/lib/queries";
 import { daysUntil, formatShortDate, type Margin } from "@/lib/rules";
 import { MarginPill } from "@/components/wedding/margin-pill";
+import { tr } from "@/lib/i18n";
 
 export function WeddingCard({
   wedding,
@@ -27,15 +28,15 @@ export function WeddingCard({
         <CalendarHeart className="size-3.5 shrink-0" /> {formatShortDate(wedding.wedding_date)}
       </p>
       <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-        <Users className="size-3.5 shrink-0" /> {wedding.guests ?? "—"} invitados
+        <Users className="size-3.5 shrink-0" /> {wedding.guests ?? "—"} {tr("invitados")}
       </p>
       <p className="mt-2 text-xs text-muted-foreground">
         {plannerName ? `${plannerName} · ` : ""}
-        {left >= 0 ? `Faltan ${left} días` : "Celebrada"}
+        {left >= 0 ? tr("Faltan {0} días", { 0: left }) : tr("Celebrada")}
       </p>
       {margin !== undefined && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          Margen <MarginPill margin={margin} />
+          {tr("Margen")} <MarginPill margin={margin} />
         </p>
       )}
     </Link>

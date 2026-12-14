@@ -1,40 +1,55 @@
+import { pick } from "@/lib/i18n";
+
 export type Option = { value: string; label: string };
+type Both = { es: string; en: string };
+
+/** An option with both wordings; `label` gives the one for the current language. */
+function opt(value: string, es: string, en: string): Option & Both {
+  return {
+    value,
+    es,
+    en,
+    get label() {
+      return pick(es, en);
+    },
+  };
+}
 
 export const LEAD_STATUSES: Option[] = [
-  { value: "nuevo", label: "Nuevo" },
-  { value: "contactado", label: "Contactado" },
-  { value: "presupuesto_enviado", label: "Presupuesto enviado" },
-  { value: "esperando_respuesta", label: "Esperando respuesta" },
-  { value: "aceptado", label: "Aceptado" },
-  { value: "descartado", label: "Descartado" },
+  opt("nuevo", "Nuevo", "New"),
+  opt("contactado", "Contactado", "Contacted"),
+  opt("presupuesto_enviado", "Presupuesto enviado", "Quote sent"),
+  opt("esperando_respuesta", "Esperando respuesta", "Awaiting reply"),
+  opt("aceptado", "Aceptado", "Accepted"),
+  opt("descartado", "Descartado", "Discarded"),
 ];
 
 export const LEAD_SOURCES: Option[] = [
-  { value: "web", label: "Formulario" },
-  { value: "instagram", label: "Instagram" },
-  { value: "whatsapp", label: "WhatsApp" },
-  { value: "email", label: "Email" },
-  { value: "planner", label: "Planner" },
-  { value: "otro", label: "Otro" },
+  opt("web", "Formulario", "Form"),
+  opt("instagram", "Instagram", "Instagram"),
+  opt("whatsapp", "WhatsApp", "WhatsApp"),
+  opt("email", "Email", "Email"),
+  opt("planner", "Planner", "Planner"),
+  opt("otro", "Otro", "Other"),
 ];
 
 export const ACTIVITY_TYPES: Option[] = [
-  { value: "llamada", label: "Llamada" },
-  { value: "email", label: "Email enviado" },
-  { value: "whatsapp", label: "WhatsApp enviado" },
-  { value: "reunion", label: "Reunión" },
-  { value: "nota", label: "Nota interna" },
+  opt("llamada", "Llamada", "Call"),
+  opt("email", "Email enviado", "Email sent"),
+  opt("whatsapp", "WhatsApp enviado", "WhatsApp sent"),
+  opt("reunion", "Reunión", "Meeting"),
+  opt("nota", "Nota interna", "Internal note"),
 ];
 
 export const WEDDING_STATUSES: Option[] = [
-  { value: "presupuesto_solicitado", label: "Presupuesto solicitado" },
-  { value: "presupuesto_aceptado", label: "Presupuesto aceptado" },
-  { value: "en_diseno", label: "En diseño" },
-  { value: "disenos_aprobados", label: "Diseños aprobados" },
-  { value: "en_produccion", label: "En producción" },
-  { value: "montaje", label: "Montaje" },
-  { value: "entregado", label: "Entregado" },
-  { value: "cancelada", label: "Cancelada" },
+  opt("presupuesto_solicitado", "Presupuesto solicitado", "Quote requested"),
+  opt("presupuesto_aceptado", "Presupuesto aceptado", "Quote accepted"),
+  opt("en_diseno", "En diseño", "In design"),
+  opt("disenos_aprobados", "Diseños aprobados", "Designs approved"),
+  opt("en_produccion", "En producción", "In production"),
+  opt("montaje", "Montaje", "Set-up"),
+  opt("entregado", "Entregado", "Delivered"),
+  opt("cancelada", "Cancelada", "Cancelled"),
 ];
 
 /** A cancelled wedding is off the usual path: it is a status, not a step. */
@@ -42,97 +57,97 @@ export const CANCELLED_STATUS = "cancelada";
 export const WEDDING_STEPS: Option[] = WEDDING_STATUSES.filter((s) => s.value !== CANCELLED_STATUS);
 
 export const PROSPECT_STATUSES: Option[] = [
-  { value: "nuevo", label: "Nuevo" },
-  { value: "presupuesto_enviado", label: "Presupuesto enviado" },
-  { value: "seguimiento", label: "Seguimiento" },
-  { value: "aceptado", label: "Aceptado" },
-  { value: "rechazado", label: "Rechazado" },
-  { value: "sin_respuesta", label: "Sin respuesta" },
+  opt("nuevo", "Nuevo", "New"),
+  opt("presupuesto_enviado", "Presupuesto enviado", "Quote sent"),
+  opt("seguimiento", "Seguimiento", "Follow-up"),
+  opt("aceptado", "Aceptado", "Accepted"),
+  opt("rechazado", "Rechazado", "Rejected"),
+  opt("sin_respuesta", "Sin respuesta", "No reply"),
 ];
 
 export const PROSPECT_SOURCES: Option[] = [
-  { value: "email", label: "Email" },
-  { value: "instagram", label: "Instagram" },
-  { value: "web", label: "Web" },
-  { value: "referido", label: "Referido" },
-  { value: "whatsapp", label: "WhatsApp" },
-  { value: "otro", label: "Otro" },
+  opt("email", "Email", "Email"),
+  opt("instagram", "Instagram", "Instagram"),
+  opt("web", "Web", "Website"),
+  opt("referido", "Referido", "Referral"),
+  opt("whatsapp", "WhatsApp", "WhatsApp"),
+  opt("otro", "Otro", "Other"),
 ];
 
 export const BUDGET_STATUSES: Option[] = [
-  { value: "borrador", label: "Borrador" },
-  { value: "enviado", label: "Enviado" },
-  { value: "aceptado", label: "Aceptado" },
-  { value: "pagado_75", label: "Pagado 75%" },
-  { value: "pagado_100", label: "Pagado 100%" },
+  opt("borrador", "Borrador", "Draft"),
+  opt("enviado", "Enviado", "Sent"),
+  opt("aceptado", "Aceptado", "Accepted"),
+  opt("pagado_75", "Pagado 75%", "75% paid"),
+  opt("pagado_100", "Pagado 100%", "100% paid"),
 ];
 
 export const PRODUCT_CATEGORIES: Option[] = [
-  { value: "welcome", label: "Welcome" },
-  { value: "seating_plan", label: "Seating plan" },
-  { value: "minutas", label: "Minutas" },
-  { value: "meseros", label: "Meseros" },
-  { value: "senalizacion", label: "Señalización" },
-  { value: "otros", label: "Otros" },
+  opt("welcome", "Welcome", "Welcome"),
+  opt("seating_plan", "Seating plan", "Seating plan"),
+  opt("minutas", "Minutas", "Menu cards"),
+  opt("meseros", "Meseros", "Table numbers"),
+  opt("senalizacion", "Señalización", "Signage"),
+  opt("otros", "Otros", "Other"),
 ];
 
 export const DESIGN_STATUSES: Option[] = [
-  { value: "propuesta", label: "Propuesta" },
-  { value: "en_revision", label: "En revisión" },
-  { value: "cambios_solicitados", label: "Cambios solicitados" },
-  { value: "aprobado", label: "Aprobado" },
+  opt("propuesta", "Propuesta", "Proposal"),
+  opt("en_revision", "En revisión", "In review"),
+  opt("cambios_solicitados", "Cambios solicitados", "Changes requested"),
+  opt("aprobado", "Aprobado", "Approved"),
 ];
 
 export const MENUS: Option[] = [
-  { value: "normal", label: "Normal" },
-  { value: "vegetariano", label: "Vegetariano" },
-  { value: "vegano", label: "Vegano" },
-  { value: "celiaco", label: "Celíaco" },
-  { value: "otro", label: "Otro" },
+  opt("normal", "Normal", "Standard"),
+  opt("vegetariano", "Vegetariano", "Vegetarian"),
+  opt("vegano", "Vegano", "Vegan"),
+  opt("celiaco", "Celíaco", "Coeliac"),
+  opt("otro", "Otro", "Other"),
 ];
 
 export const SUPPLIER_TYPES: Option[] = [
-  { value: "metacrilato", label: "Metacrilato" },
-  { value: "carpinteria", label: "Carpintería" },
-  { value: "papeleria", label: "Papelería" },
-  { value: "imprenta", label: "Imprenta" },
-  { value: "transporte", label: "Transporte" },
-  { value: "otro", label: "Otro" },
+  opt("metacrilato", "Metacrilato", "Acrylic"),
+  opt("carpinteria", "Carpintería", "Carpentry"),
+  opt("papeleria", "Papelería", "Stationery"),
+  opt("imprenta", "Imprenta", "Printing"),
+  opt("transporte", "Transporte", "Transport"),
+  opt("otro", "Otro", "Other"),
 ];
 
 export const SUPPLIER_STATUSES: Option[] = [
-  { value: "pendiente", label: "Pendiente de pedir" },
-  { value: "pedido", label: "Pedido" },
-  { value: "recibido", label: "Recibido" },
+  opt("pendiente", "Pendiente de pedir", "To be ordered"),
+  opt("pedido", "Pedido", "Ordered"),
+  opt("recibido", "Recibido", "Received"),
 ];
 
 export const MODIFICATION_STATUSES: Option[] = [
-  { value: "pending", label: "Pendiente" },
-  { value: "in_progress", label: "En curso" },
-  { value: "completed", label: "Completada" },
-  { value: "rejected", label: "Rechazada" },
+  opt("pending", "Pendiente", "Pending"),
+  opt("in_progress", "En curso", "In progress"),
+  opt("completed", "Completada", "Completed"),
+  opt("rejected", "Rechazada", "Rejected"),
 ];
 
 export const COST_TYPES: Option[] = [
-  { value: "proveedor", label: "Proveedor" },
-  { value: "horas", label: "Horas Momento280" },
-  { value: "material", label: "Material propio" },
+  opt("proveedor", "Proveedor", "Supplier"),
+  opt("horas", "Horas Momento280", "Momento280 hours"),
+  opt("material", "Material propio", "Own materials"),
 ];
 
 export const UNIT_LABELS: Option[] = [
-  { value: "horas", label: "Horas" },
-  { value: "unidades", label: "Unidades" },
-  { value: "metros", label: "Metros" },
-  { value: "planchas", label: "Planchas" },
-  { value: "m2", label: "m²" },
+  opt("horas", "Horas", "Hours"),
+  opt("unidades", "Unidades", "Units"),
+  opt("metros", "Metros", "Metres"),
+  opt("planchas", "Planchas", "Sheets"),
+  opt("m2", "m²", "m²"),
 ];
 
 export const APPOINTMENT_TYPES: Option[] = [
-  { value: "visita_tecnica", label: "Visita técnica" },
-  { value: "degustacion", label: "Degustación" },
-  { value: "reunion_diseno", label: "Reunión de diseño" },
-  { value: "entrega", label: "Entrega" },
-  { value: "otro", label: "Otro" },
+  opt("visita_tecnica", "Visita técnica", "Site visit"),
+  opt("degustacion", "Degustación", "Tasting"),
+  opt("reunion_diseno", "Reunión de diseño", "Design meeting"),
+  opt("entrega", "Entrega", "Delivery"),
+  opt("otro", "Otro", "Other"),
 ];
 
 /** Calendar colour of each appointment type. */
@@ -156,19 +171,24 @@ export const WEDDING_STATUS_COLORS: Record<string, { bg: string; fg: string }> =
   cancelada: { bg: "#c0504d", fg: "#ffffff" },
 };
 
-export const ROLE_LABELS: Record<string, string> = {
-  admin: "Equipo Momento280",
-  planner: "Wedding planner",
-  cliente: "Novios",
+export const ROLE_LABELS: Record<string, Both> = {
+  admin: { es: "Equipo Momento280", en: "Momento280 team" },
+  planner: { es: "Wedding planner", en: "Wedding planner" },
+  cliente: { es: "Novios", en: "Couple" },
 };
+
+export function roleLabel(role: string | null | undefined): string {
+  const l = role ? ROLE_LABELS[role] : undefined;
+  return l ? pick(l.es, l.en) : "";
+}
 
 export function labelOf(options: Option[], value: string | null | undefined): string {
   return options.find((o) => o.value === value)?.label ?? value ?? "";
 }
 
 export const INVOICE_STATUSES: Option[] = [
-  { value: "borrador", label: "Borrador" },
-  { value: "emitida", label: "Emitida" },
-  { value: "pagada", label: "Pagada" },
-  { value: "vencida", label: "Vencida" },
+  opt("borrador", "Borrador", "Draft"),
+  opt("emitida", "Emitida", "Issued"),
+  opt("pagada", "Pagada", "Paid"),
+  opt("vencida", "Vencida", "Overdue"),
 ];

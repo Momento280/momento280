@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { tr } from "@/lib/i18n";
 
 const BUCKET = "media";
 
@@ -20,9 +21,12 @@ export function useSignedUrls(paths: string[]) {
 }
 
 export async function uploadImage(folder: string, file: File): Promise<string> {
-  const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const ext =
+    (file.name.split(".").pop() ?? "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
   const path = `${folder}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, file, { contentType: file.type });
   if (error) throw new Error(error.message);
   return path;
 }
@@ -37,16 +41,27 @@ const CONTENT_TYPES: Record<string, string> = {
 
 /** Uploads a document keeping its name readable in the stored path, so it can be shown and downloaded under that name. */
 export async function uploadFile(folder: string, file: File): Promise<string> {
-  const ext = (file.name.includes(".") ? (file.name.split(".").pop() ?? "") : "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const base = file.name.replace(/\.[^.]*$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "archivo";
+  const ext = (file.name.includes(".") ? (file.name.split(".").pop() ?? "") : "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  const base =
+    file.name
+      .replace(/\.[^.]*$/, "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "archivo";
   const path = `${folder}/${crypto.randomUUID()}__${base}${ext ? `.${ext}` : ""}`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: CONTENT_TYPES[ext] ?? file.type });
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, file, { contentType: CONTENT_TYPES[ext] ?? file.type });
   if (error) throw new Error(error.message);
   return path;
 }
 
 /** The readable file name kept by `uploadFile`, or a generic one for files stored without it. */
-export function mediaFileName(path: string, fallback = "Documento"): string {
+export function mediaFileName(path: string, fallback = tr("Documento")): string {
   const file = path.split("/").pop() ?? "";
   const named = file.split("__")[1];
   if (named) return named;
@@ -71,8 +86,10 @@ export async function removeImages(paths: string[]): Promise<void> {
 
 /** Starts the download of a private file under a friendly name. */
 export async function downloadMedia(path: string, filename: string): Promise<void> {
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60, { download: filename });
-  if (error || !data) throw new Error(error?.message ?? "No se ha podido descargar");
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(path, 60, { download: filename });
+  if (error || !data) throw new Error(error?.message ?? tr("No se ha podido descargar"));
   window.location.assign(data.signedUrl);
 }
 
@@ -80,6 +97,10 @@ export async function downloadMedia(path: string, filename: string): Promise<voi
 export async function listFolder(folder: string): Promise<string[]> {
   const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: 1000 });
   if (error) throw new Error(error.message);
-  const nested = await Promise.all(data.map((item) => (item.id ? [`${folder}/${item.name}`] : listFolder(`${folder}/${item.name}`))));
+  const nested = await Promise.all(
+    data.map((item) =>
+      item.id ? [`${folder}/${item.name}`] : listFolder(`${folder}/${item.name}`),
+    ),
+  );
   return nested.flat();
 }

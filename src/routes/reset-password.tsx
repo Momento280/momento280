@@ -6,12 +6,16 @@ import { Wordmark } from "@/components/brand";
 import { Field } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { tr } from "@/lib/i18n";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Nueva contraseña · Momento280" },
-      { name: "description", content: "Elige una nueva contraseña para tu espacio de Momento280." },
+      { title: tr("Nueva contraseña · Momento280") },
+      {
+        name: "description",
+        content: tr("Elige una nueva contraseña para tu espacio de Momento280."),
+      },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -33,12 +37,12 @@ function ResetPage() {
     if (err) {
       setError(
         /weak|easy to guess/i.test(err.message)
-          ? "Esa contraseña es demasiado fácil de adivinar. Elige otra."
-          : "No se ha podido cambiar. Abre de nuevo el enlace del email.",
+          ? tr("Esa contraseña es demasiado fácil de adivinar. Elige otra.")
+          : tr("No se ha podido cambiar. Abre de nuevo el enlace del email."),
       );
       return;
     }
-    toast.success("Contraseña actualizada.");
+    toast.success(tr("Contraseña actualizada."));
     void navigate({ to: "/inicio" });
   }
 
@@ -46,9 +50,18 @@ function ResetPage() {
     <main className="flex min-h-screen items-center justify-center px-6">
       <form onSubmit={submit} className="grid w-full max-w-sm gap-4">
         <Wordmark className="text-2xl" />
-        <h1 className="mt-4 text-4xl">Nueva contraseña</h1>
-        <Field label="Contraseña nueva">
-          <Input aria-label="Contraseña nueva" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
+        <h1 className="mt-4 text-4xl">{tr("Nueva contraseña")}</h1>
+        <Field label={tr("Contraseña nueva")}>
+          <Input
+            aria-label={tr("Contraseña nueva")}
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="h-11"
+          />
         </Field>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -56,7 +69,7 @@ function ResetPage() {
           </p>
         )}
         <Button type="submit" size="xl" disabled={busy}>
-          Guardar
+          {tr("Guardar")}
         </Button>
       </form>
     </main>

@@ -1,5 +1,8 @@
 import { format, parseISO } from "date-fns";
-import { es } from "date-fns/locale";
+import { enGB, es } from "date-fns/locale";
+import { getLang, tr } from "@/lib/i18n";
+
+export const dateLocale = () => (getLang() === "en" ? enGB : es);
 
 const DAY_MS = 86_400_000;
 
@@ -34,7 +37,10 @@ export function lineTotal(i: { quantity: number; unit_price: number }): number {
 
 /** Total of a budget. Lines the client struck out ("descartadas") do not count. */
 export function budgetTotal(items: BudgetLine[]): number {
-  const cents = items.reduce((sum, i) => (i.rejected ? sum : sum + Math.round(i.quantity * i.unit_price * 100)), 0);
+  const cents = items.reduce(
+    (sum, i) => (i.rejected ? sum : sum + Math.round(i.quantity * i.unit_price * 100)),
+    0,
+  );
   return cents / 100;
 }
 
@@ -56,21 +62,26 @@ export function daysUntil(dateStr: string, now: Date = new Date()): number {
 }
 
 export function formatDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return "Sin fecha";
-  return format(parseISO(dateStr), "d 'de' MMMM 'de' yyyy", { locale: es });
+  if (!dateStr) return tr("Sin fecha");
+  return format(parseISO(dateStr), getLang() === "en" ? "d MMMM yyyy" : "d 'de' MMMM 'de' yyyy", {
+    locale: dateLocale(),
+  });
 }
 
 export function formatShortDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return "Sin fecha";
-  return format(parseISO(dateStr), "d MMM yyyy", { locale: es });
+  if (!dateStr) return tr("Sin fecha");
+  return format(parseISO(dateStr), "d MMM yyyy", { locale: dateLocale() });
 }
 
 export function formatDateTime(iso: string): string {
-  return format(new Date(iso), "d MMM yyyy · HH:mm", { locale: es });
+  return format(new Date(iso), "d MMM yyyy · HH:mm", { locale: dateLocale() });
 }
 
 export function formatEUR(n: number): string {
-  return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n);
+  return new Intl.NumberFormat(getLang() === "en" ? "en-GB" : "es-ES", {
+    style: "currency",
+    currency: "EUR",
+  }).format(n);
 }
 
 export type LeadEmailKey = "primer_contacto" | "recordatorio" | "presupuesto_enviado";
@@ -84,20 +95,31 @@ export const REMINDER_EMAIL_AFTER_DAYS = 7;
  * Each email goes out at most once per lead, and never two on the same day.
  */
 export function followupEmailDue(
-  lead: { status: string; email: string | null; last_contact_at: string | null; created_at: string },
+  lead: {
+    status: string;
+    email: string | null;
+    last_contact_at: string | null;
+    created_at: string;
+  },
   alreadySent: string[],
   now: Date = new Date(),
 ): "primer_contacto" | "recordatorio" | null {
   if (!lead.email || lead.status === "aceptado" || lead.status === "descartado") return null;
   const days = daysWithoutActivity(lead, now);
-  if (days >= REMINDER_EMAIL_AFTER_DAYS) return alreadySent.includes("recordatorio") ? null : "recordatorio";
-  if (days >= FIRST_EMAIL_AFTER_DAYS) return alreadySent.includes("primer_contacto") ? null : "primer_contacto";
+  if (days >= REMINDER_EMAIL_AFTER_DAYS)
+    return alreadySent.includes("recordatorio") ? null : "recordatorio";
+  if (days >= FIRST_EMAIL_AFTER_DAYS)
+    return alreadySent.includes("primer_contacto") ? null : "primer_contacto";
   return null;
 }
 
 /** Hour of the day (0-23) in Spain for a given instant. */
 export function madridHour(now: Date = new Date()): number {
-  const text = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hourCycle: "h23" }).format(now);
+  const text = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Madrid",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
   return Number(text);
 }
 
@@ -126,7 +148,7 @@ export function marginTone(pct: number): "green" | "yellow" | "red" {
 }
 
 export function formatPct(pct: number): string {
-  return `${pct.toFixed(1).replace(".", ",")} %`;
+  return getLang() === "en" ? `${pct.toFixed(1)}%` : `${pct.toFixed(1).replace(".", ",")} %`;
 }
 
 export type Margin = { pvp: number; cost: number; margin: number; pct: number };
@@ -150,7 +172,8 @@ export function marginsByGroup<T extends MarginItem>(
   opts: { onlyItemsWithCosts?: boolean } = {},
 ): Map<string, Margin> {
   const costsByItem = new Map<string, MarginCost[]>();
-  for (const c of costs) costsByItem.set(c.budget_item_id, [...(costsByItem.get(c.budget_item_id) ?? []), c]);
+  for (const c of costs)
+    costsByItem.set(c.budget_item_id, [...(costsByItem.get(c.budget_item_id) ?? []), c]);
   const groups = new Map<string, { items: T[]; costs: MarginCost[] }>();
   for (const item of items) {
     if (item.rejected) continue;
@@ -178,18 +201,47 @@ export function seatingLocked(weddingDate: string, now: Date = new Date()): bool
 }
 
 /** The team can always edit the seating; planners and couples only until the lock. */
-export function canEditSeating(role: "admin" | "planner" | "cliente", weddingDate: string, now: Date = new Date()): boolean {
+export function canEditSeating(
+  role: "admin" | "planner" | "cliente",
+  weddingDate: string,
+  now: Date = new Date(),
+): boolean {
   return role === "admin" || !seatingLocked(weddingDate, now);
 }
 
 export type GuestField = "full_name" | "table" | "menu" | "allergies" | "notes";
 export type GuestDraft = Record<GuestField, string>;
 export const GUEST_FIELDS: { value: GuestField; label: string }[] = [
-  { value: "full_name", label: "Nombre completo" },
-  { value: "table", label: "Mesa" },
-  { value: "menu", label: "Menú" },
-  { value: "allergies", label: "Alergias" },
-  { value: "notes", label: "Notas" },
+  {
+    value: "full_name",
+    get label() {
+      return tr("Nombre completo");
+    },
+  },
+  {
+    value: "table",
+    get label() {
+      return tr("Mesa");
+    },
+  },
+  {
+    value: "menu",
+    get label() {
+      return tr("Menú");
+    },
+  },
+  {
+    value: "allergies",
+    get label() {
+      return tr("Alergias");
+    },
+  },
+  {
+    value: "notes",
+    get label() {
+      return tr("Notas");
+    },
+  },
 ];
 
 const FIELD_WORDS: Record<GuestField, string[]> = {
@@ -206,7 +258,11 @@ const GUESS_ORDER: GuestField[] = ["table", "menu", "allergies", "notes", "full_
 
 /** Lower-case text without accents, for comparing what people type. */
 export function plain(text: string): string {
-  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
 /** Which column of an imported file holds each guest field, guessed from the header row. */
@@ -217,8 +273,10 @@ export function guessGuestColumns(headers: string[]): Partial<Record<GuestField,
   for (const field of GUESS_ORDER) {
     const free = (idx: number) => !used.has(idx);
     let i = -1;
-    if (field === "full_name") i = cells.findIndex((h, idx) => free(idx) && NAME_HEADER.test(h) && !SURNAME_HEADER.test(h));
-    if (i < 0) i = cells.findIndex((h, idx) => free(idx) && FIELD_WORDS[field].some((w) => h.includes(w)));
+    if (field === "full_name")
+      i = cells.findIndex((h, idx) => free(idx) && NAME_HEADER.test(h) && !SURNAME_HEADER.test(h));
+    if (i < 0)
+      i = cells.findIndex((h, idx) => free(idx) && FIELD_WORDS[field].some((w) => h.includes(w)));
     if (i >= 0) {
       out[field] = i;
       used.add(i);
@@ -249,7 +307,13 @@ export function tidyLine(line: string): string {
 
 const isHeaderCell = (text: string) => {
   const p = plain(text);
-  return p.length > 0 && p.length <= 45 && !/\d/.test(p) && GUESS_ORDER.some((f) => FIELD_WORDS[f].some((w) => p.includes(w))) && !MENU_WORDS.test(p);
+  return (
+    p.length > 0 &&
+    p.length <= 45 &&
+    !/\d/.test(p) &&
+    GUESS_ORDER.some((f) => FIELD_WORDS[f].some((w) => p.includes(w))) &&
+    !MENU_WORDS.test(p)
+  );
 };
 
 const MENU_WORDS = /^(normal|vegetarian|vegan|celiac|sin gluten|infantil|kosher|halal)/;
@@ -274,7 +338,8 @@ export function parseGuestLine(line: string): GuestDraft | null {
     const p = plain(part);
     if (/^mesa\b/.test(p) || /^\d+$/.test(p)) guest.table = normalizeTableName(part);
     else if (/^menu\b/.test(p)) guest.menu = part.replace(/^men[uú]\s*:?\s*/i, "");
-    else if (/^(alergi|intoleran)/.test(p)) add("allergies", part.replace(/^\S+(\s+(a|al|a la|a los))?\s*:?\s*/i, ""));
+    else if (/^(alergi|intoleran)/.test(p))
+      add("allergies", part.replace(/^\S+(\s+(a|al|a la|a los))?\s*:?\s*/i, ""));
     else if (MENU_WORDS.test(p)) guest.menu = part;
     else add("notes", part);
   }
@@ -285,19 +350,29 @@ export function parseGuestLine(line: string): GuestDraft | null {
 export function matchMenuName(text: string, menuNames: string[]): string {
   const p = plain(text).replace(/^menu\s*/, "");
   if (!p) return "";
-  const found = menuNames.find((m) => plain(m) === p) ?? menuNames.find((m) => p.startsWith(plain(m).slice(0, 5)) && plain(m).length >= 5);
+  const found =
+    menuNames.find((m) => plain(m) === p) ??
+    menuNames.find((m) => p.startsWith(plain(m).slice(0, 5)) && plain(m).length >= 5);
   if (found) return found;
   const clean = text.trim().replace(/^men[uú]\s*/i, "");
   return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
 /** Splits typed allergies into the listed allergens they name and the rest ("Otros"). */
-export function splitAllergies(text: string, allergenNames: string[]): { names: string[]; other: string } {
+export function splitAllergies(
+  text: string,
+  allergenNames: string[],
+): { names: string[]; other: string } {
   const names: string[] = [];
   const other: string[] = [];
-  for (const piece of text.split(/[,;/+]|\s+y\s+/).map((p) => p.trim()).filter(Boolean)) {
+  for (const piece of text
+    .split(/[,;/+]|\s+y\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean)) {
     const p = plain(piece);
-    const found = allergenNames.find((a) => plain(a) === p || plain(a) === `${p}s` || `${plain(a)}s` === p);
+    const found = allergenNames.find(
+      (a) => plain(a) === p || plain(a) === `${p}s` || `${plain(a)}s` === p,
+    );
     if (found) {
       if (!names.includes(found)) names.push(found);
     } else if (!/^(no|ninguna|ninguno|-|—)$/.test(p)) other.push(piece);
@@ -310,10 +385,18 @@ export function menuSummary(
   menus: { id: string; name: string }[],
 ): { name: string; count: number; pct: number }[] {
   const total = guests.length;
-  const rows = menus.map((m) => ({ name: m.name, count: guests.filter((g) => g.menu_id === m.id).length }));
+  const rows = menus.map((m) => ({
+    name: m.name,
+    count: guests.filter((g) => g.menu_id === m.id).length,
+  }));
   const known = new Set(menus.map((m) => m.id));
-  rows.push({ name: "Sin menú", count: guests.filter((g) => !g.menu_id || !known.has(g.menu_id)).length });
-  return rows.filter((r) => r.count > 0).map((r) => ({ ...r, pct: Math.round((r.count / total) * 100) }));
+  rows.push({
+    name: tr("Sin menú"),
+    count: guests.filter((g) => !g.menu_id || !known.has(g.menu_id)).length,
+  });
+  return rows
+    .filter((r) => r.count > 0)
+    .map((r) => ({ ...r, pct: Math.round((r.count / total) * 100) }));
 }
 
 export function allergenSummary(
@@ -321,31 +404,65 @@ export function allergenSummary(
   allergens: { id: string; name: string }[],
 ): { name: string; count: number }[] {
   return allergens
-    .map((a) => ({ name: a.name, count: guests.filter((g) => g.allergen_ids.includes(a.id)).length }))
+    .map((a) => ({
+      name: a.name,
+      count: guests.filter((g) => g.allergen_ids.includes(a.id)).length,
+    }))
     .filter((r) => r.count > 0)
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"));
 }
 
-export const GUEST_EXPORT_HEADER = ["Nombre completo", "Mesa asignada", "Menú", "Alergias", "Notas"];
-export type ExportGuest = { full_name: string; table: string | null; menu: string; allergies: string; notes: string };
+export const guestExportHeader = () => [
+  tr("Nombre completo"),
+  tr("Mesa asignada"),
+  tr("Menú"),
+  tr("Alergias"),
+  tr("Notas"),
+];
+export type ExportGuest = {
+  full_name: string;
+  table: string | null;
+  menu: string;
+  allergies: string;
+  notes: string;
+};
 
 /** Rows of the exported guest list: A-Z, or grouped by table with a heading row per table. */
-export function guestExportRows(guests: ExportGuest[], mode: "mesas" | "alfabetico", tableOrder: string[]): string[][] {
+export function guestExportRows(
+  guests: ExportGuest[],
+  mode: "mesas" | "alfabetico",
+  tableOrder: string[],
+): string[][] {
   const byName = (a: ExportGuest, b: ExportGuest) => a.full_name.localeCompare(b.full_name, "es");
-  const row = (g: ExportGuest) => [g.full_name, g.table ?? "Sin mesa", g.menu, g.allergies, g.notes];
-  if (mode === "alfabetico") return [GUEST_EXPORT_HEADER, ...[...guests].sort(byName).map(row)];
-  const rows: string[][] = [GUEST_EXPORT_HEADER];
+  const row = (g: ExportGuest) => [
+    g.full_name,
+    g.table ?? tr("Sin mesa"),
+    g.menu,
+    g.allergies,
+    g.notes,
+  ];
+  if (mode === "alfabetico") return [guestExportHeader(), ...[...guests].sort(byName).map(row)];
+  const rows: string[][] = [guestExportHeader()];
   for (const table of [...tableOrder, null]) {
-    const list = guests.filter((g) => (table === null ? !g.table || !tableOrder.includes(g.table) : g.table === table)).sort(byName);
+    const list = guests
+      .filter((g) =>
+        table === null ? !g.table || !tableOrder.includes(g.table) : g.table === table,
+      )
+      .sort(byName);
     if (list.length === 0) continue;
-    rows.push([`${table ?? "Sin mesa"} (${list.length})`, "", "", "", ""], ...list.map(row));
+    rows.push([`${table ?? tr("Sin mesa")} (${list.length})`, "", "", "", ""], ...list.map(row));
   }
   return rows;
 }
 
 /** Calendar date (YYYY-MM-DD) in Spain for a given instant. */
 export function madridDate(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 }
 
 /** An appointment gets its reminder on the day before it, Spanish time. */
@@ -358,18 +475,34 @@ export const INCLUDED_MODIFICATIONS = 2;
 
 type ModificationLike = { id: string; status: string; created_at: string };
 /** Requests the team rejected do not use up an included modification. */
-const countedModifications = (mods: ModificationLike[]) => mods.filter((m) => m.status !== "rejected").sort((a, b) => a.created_at.localeCompare(b.created_at));
+const countedModifications = (mods: ModificationLike[]) =>
+  mods
+    .filter((m) => m.status !== "rejected")
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
 
-export function modificationUsage(mods: ModificationLike[]): { used: number; extra: number; nextIsExtra: boolean; label: string } {
+export function modificationUsage(mods: ModificationLike[]): {
+  used: number;
+  extra: number;
+  nextIsExtra: boolean;
+  label: string;
+} {
   const used = countedModifications(mods).length;
   const extra = Math.max(0, used - INCLUDED_MODIFICATIONS);
-  const label = `${Math.min(used, INCLUDED_MODIFICATIONS)}/${INCLUDED_MODIFICATIONS} modificaciones usadas${extra > 0 ? ` · ${extra} ${extra === 1 ? "adicional" : "adicionales"}` : ""}`;
+  const label =
+    tr("{used}/{total} modificaciones usadas", {
+      used: Math.min(used, INCLUDED_MODIFICATIONS),
+      total: INCLUDED_MODIFICATIONS,
+    }) + (extra > 0 ? ` · ${extra} ${extra === 1 ? tr("adicional") : tr("adicionales")}` : "");
   return { used, extra, nextIsExtra: used >= INCLUDED_MODIFICATIONS, label };
 }
 
 /** The requests beyond the included ones, oldest first. */
 export function extraModificationIds(mods: ModificationLike[]): Set<string> {
-  return new Set(countedModifications(mods).slice(INCLUDED_MODIFICATIONS).map((m) => m.id));
+  return new Set(
+    countedModifications(mods)
+      .slice(INCLUDED_MODIFICATIONS)
+      .map((m) => m.id),
+  );
 }
 
 /** How a design file is stored and shown: images and PDFs preview, Illustrator files only download. */
@@ -404,26 +537,50 @@ export function localDay(date: string): Date {
 
 /* ---------- Reading guest lists ---------- */
 
-export type GuestSheet = { headers: string[]; rows: string[][]; mapping: Partial<Record<GuestField, number>> };
+export type GuestSheet = {
+  headers: string[];
+  rows: string[][];
+  mapping: Partial<Record<GuestField, number>>;
+};
 /** A guest list as read from a file: a sheet whose columns can still be remapped, or guests already read. */
 export type GuestRead = ({ kind: "sheet" } & GuestSheet) | { kind: "list"; guests: GuestDraft[] };
 
 const TABLE_LABEL = /^(?:mesa|table|taula)\s*(?:n[ºo°.]?\s*)?[\wáéíóúüñç]+/i;
-const ALLERGY_HINT = /alergi|intoleran|gluten|lactosa|frutos secos|marisco|huevo|pescado|celiac|sin alergias/;
-const blankGuest = (full_name: string, table = ""): GuestDraft => ({ full_name, table, menu: "", allergies: "", notes: "" });
+const ALLERGY_HINT =
+  /alergi|intoleran|gluten|lactosa|frutos secos|marisco|huevo|pescado|celiac|sin alergias/;
+const blankGuest = (full_name: string, table = ""): GuestDraft => ({
+  full_name,
+  table,
+  menu: "",
+  allergies: "",
+  notes: "",
+});
 const letters = (text: string) => (text.match(/\p{L}/gu) ?? []).length;
 
 /** "Mesa 3", "MESA 3 (8 pax):" or "Sin mesa" on its own: the heading of a group of guests. Returns the table name, "" for no table, or null. */
 export function tableHeading(text: string): string | null {
-  const t = tidyLine(text).replace(/\s*[([]\s*\d+[^)\]]*[)\]]\s*$/, "").replace(/\s*[-–—:]\s*\d+\s*(pax|personas|invitados|comensales)?\s*$/i, "").replace(/\s*:$/, "").trim();
+  const t = tidyLine(text)
+    .replace(/\s*[([]\s*\d+[^)\]]*[)\]]\s*$/, "")
+    .replace(/\s*[-–—:]\s*\d+\s*(pax|personas|invitados|comensales)?\s*$/i, "")
+    .replace(/\s*:$/, "")
+    .trim();
   if (/^sin mesa$/i.test(t)) return "";
   if (!TABLE_LABEL.test(t) || t.split(/\s+/).length > 4 || /[,;|\t]/.test(t)) return null;
-  return normalizeTableName(t.replace(/^(table|taula)\b/i, "Mesa").replace(/^mesa\s*n[ºo°.]\s*/i, "Mesa "));
+  return normalizeTableName(
+    t.replace(/^(table|taula)\b/i, "Mesa").replace(/^mesa\s*n[ºo°.]\s*/i, "Mesa "),
+  );
 }
 
 function tidyMatrix(matrix: string[][]): string[][] {
   return matrix
-    .map((row) => row.map((c) => String(c ?? "").replace(/[\u200b\ufeff]/g, "").replace(/\s+/g, " ").trim()))
+    .map((row) =>
+      row.map((c) =>
+        String(c ?? "")
+          .replace(/[\u200b\ufeff]/g, "")
+          .replace(/\s+/g, " ")
+          .trim(),
+      ),
+    )
     .filter((row) => row.some((c) => /[\p{L}\p{N}]/u.test(c)));
 }
 
@@ -431,24 +588,38 @@ function headerRowIndex(rows: string[][], width: number): number {
   const filled = (row: string[]) => row.filter(Boolean);
   for (let i = 0; i < Math.min(rows.length, 10); i++) {
     const row = rows[i] ?? [];
-    const named = row.some((c) => c.length <= 30 && !/\d/.test(c) && (NAME_HEADER.test(plain(c)) || SURNAME_HEADER.test(plain(c))));
+    const named = row.some(
+      (c) =>
+        c.length <= 30 &&
+        !/\d/.test(c) &&
+        (NAME_HEADER.test(plain(c)) || SURNAME_HEADER.test(plain(c))),
+    );
     if (named && (filled(row).length >= 2 || width === 1)) return i;
   }
   // Without a "Nombre" title, a first row made of column titles still counts ("Mesa | Menú | Notas").
   for (let i = 0; i < Math.min(rows.length, 2); i++) {
     const cells = filled(rows[i] ?? []);
-    if (cells.length >= 2 && cells.filter(isHeaderCell).length >= 2 && !cells.some((c) => tableHeading(c) !== null)) return i;
+    if (
+      cells.length >= 2 &&
+      cells.filter(isHeaderCell).length >= 2 &&
+      !cells.some((c) => tableHeading(c) !== null)
+    )
+      return i;
     if (cells.length > 1) break;
   }
   return -1;
 }
 
 /** Guesses what each column holds from its values, for sheets without a header row. */
-function guessColumnsByContent(rows: string[][], width: number): Partial<Record<GuestField, number>> {
+function guessColumnsByContent(
+  rows: string[][],
+  width: number,
+): Partial<Record<GuestField, number>> {
   const out: Partial<Record<GuestField, number>> = {};
   const used = new Set<number>();
   const column = (i: number) => rows.map((r) => r[i] ?? "").filter(Boolean);
-  const share = (values: string[], test: (v: string) => boolean) => (values.length === 0 ? 0 : values.filter(test).length / values.length);
+  const share = (values: string[], test: (v: string) => boolean) =>
+    values.length === 0 ? 0 : values.filter(test).length / values.length;
   const pick = (field: GuestField, test: (v: string) => boolean, min: number, minFilled = 0) => {
     for (let i = 0; i < width; i++) {
       const values = column(i);
@@ -479,7 +650,12 @@ export function readGuestMatrix(matrix: string[][]): GuestRead {
   if (rows.length === 0) return { kind: "sheet", headers: [], rows: [], mapping: {} };
 
   // One column per table: a row of "Mesa 1 | Mesa 2 | Mesa 3" with the names underneath.
-  const tablesRow = rows.slice(0, 10).findIndex((r) => r.filter(Boolean).length >= 2 && r.filter(Boolean).every((c) => tableHeading(c) !== null));
+  const tablesRow = rows
+    .slice(0, 10)
+    .findIndex(
+      (r) =>
+        r.filter(Boolean).length >= 2 && r.filter(Boolean).every((c) => tableHeading(c) !== null),
+    );
   if (tablesRow >= 0) {
     const names = rows[tablesRow] ?? [];
     const guests: GuestDraft[] = [];
@@ -500,21 +676,36 @@ export function readGuestMatrix(matrix: string[][]): GuestRead {
   if (headerAt >= 0) {
     const header = rows[headerAt] ?? [];
     headers = Array.from({ length: width }, (_, i) => header[i] ?? "");
-    const same = (row: string[]) => row.length === header.length && row.every((c, i) => plain(c) === plain(header[i] ?? ""));
+    const same = (row: string[]) =>
+      row.length === header.length && row.every((c, i) => plain(c) === plain(header[i] ?? ""));
     rows = rows.slice(headerAt + 1).filter((r) => !same(r));
     mapping = guessGuestColumns(headers);
     // "Nombre" and "Apellidos" in two columns become one full name.
-    const surname = headers.findIndex((h, i) => SURNAME_HEADER.test(plain(h)) && i !== mapping.full_name);
+    const surname = headers.findIndex(
+      (h, i) => SURNAME_HEADER.test(plain(h)) && i !== mapping.full_name,
+    );
     const nameCol = mapping.full_name;
     if (surname >= 0 && nameCol !== undefined) {
-      rows = rows.map((r) => r.map((c, i) => (i === nameCol ? `${c} ${r[surname] ?? ""}`.trim() : c)));
+      rows = rows.map((r) =>
+        r.map((c, i) => (i === nameCol ? `${c} ${r[surname] ?? ""}`.trim() : c)),
+      );
     }
   } else {
     // A lone title above the data ("Lista de invitados") is not a guest.
-    if (width > 1 && rows.length > 1 && (rows[0] ?? []).filter(Boolean).length === 1 && /\b(lista|listado|invitados|boda)\b/.test(plain((rows[0] ?? []).join(" ")))) rows = rows.slice(1);
+    if (
+      width > 1 &&
+      rows.length > 1 &&
+      (rows[0] ?? []).filter(Boolean).length === 1 &&
+      /\b(lista|listado|invitados|boda)\b/.test(plain((rows[0] ?? []).join(" ")))
+    )
+      rows = rows.slice(1);
     headers = Array.from({ length: width }, (_, i) => `Columna ${i + 1}`);
-    const isHeading = (r: string[]) => r.filter(Boolean).length === 1 && tableHeading(r.find(Boolean) ?? "") !== null;
-    mapping = guessColumnsByContent(rows.filter((r) => !isHeading(r) && (r.filter(Boolean).length > 1 || width === 1)), width);
+    const isHeading = (r: string[]) =>
+      r.filter(Boolean).length === 1 && tableHeading(r.find(Boolean) ?? "") !== null;
+    mapping = guessColumnsByContent(
+      rows.filter((r) => !isHeading(r) && (r.filter(Boolean).length > 1 || width === 1)),
+      width,
+    );
   }
 
   // Rows such as "Mesa 3 (8)" head a group: they name the table of the guests below them.
@@ -533,15 +724,34 @@ export function readGuestMatrix(matrix: string[][]): GuestRead {
   }
   if (!grouped) return { kind: "sheet", headers, rows: out.map((r) => r.slice(0, width)), mapping };
   const tableCol = mapping.table;
-  if (tableCol === undefined) return { kind: "sheet", headers: [...headers, "Mesa"], rows: out, mapping: { ...mapping, table: width } };
-  return { kind: "sheet", headers, rows: out.map((r) => r.map((c, i) => (i === tableCol && !c ? (r[width] ?? "") : c)).slice(0, width)), mapping };
+  if (tableCol === undefined)
+    return {
+      kind: "sheet",
+      headers: [...headers, "Mesa"],
+      rows: out,
+      mapping: { ...mapping, table: width },
+    };
+  return {
+    kind: "sheet",
+    headers,
+    rows: out.map((r) =>
+      r.map((c, i) => (i === tableCol && !c ? (r[width] ?? "") : c)).slice(0, width),
+    ),
+    mapping,
+  };
 }
 
 /** Reads the lines of a document or of a scanned list: a delimited table, groups under "Mesa 3" headings, or one guest per line. */
 export function readGuestLines(lines: string[]): GuestRead {
-  const clean = lines.map((l) => l.replace(/\u00a0/g, " ").trimEnd()).filter((l) => /[\p{L}\p{N}]/u.test(l));
+  const clean = lines
+    .map((l) => l.replace(/\u00a0/g, " ").trimEnd())
+    .filter((l) => /[\p{L}\p{N}]/u.test(l));
   // A header line with separators means the whole text is a table written as text.
-  const headerAt = clean.slice(0, 6).findIndex((l) => /[\t;|,]/.test(l) && l.split(/[\t;|,]/).filter((c) => isHeaderCell(c)).length >= 2);
+  const headerAt = clean
+    .slice(0, 6)
+    .findIndex(
+      (l) => /[\t;|,]/.test(l) && l.split(/[\t;|,]/).filter((c) => isHeaderCell(c)).length >= 2,
+    );
   if (headerAt >= 0) {
     const header = clean[headerAt] ?? "";
     const sep = ["\t", ";", "|", ","].find((s) => header.includes(s)) ?? ",";
@@ -559,11 +769,13 @@ export function readGuestLines(lines: string[]): GuestRead {
     const inline = /^\s*((?:mesa|table|taula)\s*\S+)\s*[:–—]\s*(.+)$/i.exec(tidyLine(line));
     const inlineTable = inline ? tableHeading(inline[1] ?? "") : null;
     if (inline && inlineTable !== null) {
-      for (const name of (inline[2] ?? "").split(/[,;|]|\s+y\s+/).map(tidyLine)) if (letters(name) >= 2) guests.push(blankGuest(name, inlineTable));
+      for (const name of (inline[2] ?? "").split(/[,;|]|\s+y\s+/).map(tidyLine))
+        if (letters(name) >= 2) guests.push(blankGuest(name, inlineTable));
       continue;
     }
     const guest = parseGuestLine(line);
-    if (guest && letters(guest.full_name) >= 2) guests.push(guest.table || !current ? guest : { ...guest, table: current });
+    if (guest && letters(guest.full_name) >= 2)
+      guests.push(guest.table || !current ? guest : { ...guest, table: current });
   }
   return { kind: "list", guests };
 }
@@ -573,7 +785,13 @@ export function cleanGuestDrafts(list: GuestDraft[]): GuestDraft[] {
   const out: GuestDraft[] = [];
   let current = "";
   for (const raw of list) {
-    const g: GuestDraft = { full_name: tidyLine(raw.full_name), table: tidyLine(raw.table), menu: tidyLine(raw.menu), allergies: tidyLine(raw.allergies), notes: tidyLine(raw.notes) };
+    const g: GuestDraft = {
+      full_name: tidyLine(raw.full_name),
+      table: tidyLine(raw.table),
+      menu: tidyLine(raw.menu),
+      allergies: tidyLine(raw.allergies),
+      notes: tidyLine(raw.notes),
+    };
     const alone = !g.table && !g.menu && !g.allergies && !g.notes;
     const heading = alone ? tableHeading(g.full_name) : null;
     if (heading !== null) {
@@ -600,7 +818,10 @@ export function guestRowDoubt(g: GuestDraft, file: { tables: boolean; menus: boo
 export const VAT_RATE = 0.21;
 
 /** Subtotal, VAT and total of a budget. With VAT off, the total is the subtotal. */
-export function vatBreakdown(subtotal: number, included: boolean): { subtotal: number; vat: number; total: number } {
+export function vatBreakdown(
+  subtotal: number,
+  included: boolean,
+): { subtotal: number; vat: number; total: number } {
   const vat = included ? Math.round(subtotal * VAT_RATE * 100) / 100 : 0;
   return { subtotal, vat, total: Math.round((subtotal + vat) * 100) / 100 };
 }
@@ -611,31 +832,54 @@ export function parseAmount(text: string): number | null {
   if (!/^-?[\d.,]+$/.test(t) || !/\d/.test(t)) return null;
   const comma = t.lastIndexOf(",");
   const dot = t.lastIndexOf(".");
-  if (comma >= 0 && dot >= 0) t = comma > dot ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
-  else if (comma >= 0) t = /,\d{3}$/.test(t) && t.indexOf(",") !== comma ? t.replace(/,/g, "") : t.replace(",", ".");
+  if (comma >= 0 && dot >= 0)
+    t = comma > dot ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  else if (comma >= 0)
+    t = /,\d{3}$/.test(t) && t.indexOf(",") !== comma ? t.replace(/,/g, "") : t.replace(",", ".");
   else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
 
 export type BudgetField = "concept" | "quantity" | "unit_price" | "total";
-export type BudgetDraft = { concept: string; category: string; quantity: number; unit_price: number };
+export type BudgetDraft = {
+  concept: string;
+  category: string;
+  quantity: number;
+  unit_price: number;
+};
 
 const BUDGET_WORDS: Record<BudgetField, string[]> = {
   quantity: ["cantidad", "cant", "uds", "unidades", "unid", "qty", "quantity", "ud"],
   unit_price: ["precio unit", "unitario", "p.u", "pvp", "precio", "unit price", "price", "tarifa"],
   total: ["total", "importe", "subtotal", "amount"],
-  concept: ["concepto", "descripcion", "producto", "articulo", "servicio", "detalle", "item", "partida", "description"],
+  concept: [
+    "concepto",
+    "descripcion",
+    "producto",
+    "articulo",
+    "servicio",
+    "detalle",
+    "item",
+    "partida",
+    "description",
+  ],
 };
 const BUDGET_ORDER: BudgetField[] = ["quantity", "unit_price", "total", "concept"];
-const SUMMARY_ROW = /^(sub\s?total|total|iva|i\.v\.a|base imponible|suma|importe total|a pagar|pendiente|pagado|anticipo|senal)\b/;
+const SUMMARY_ROW =
+  /^(sub\s?total|total|iva|i\.v\.a|base imponible|suma|importe total|a pagar|pendiente|pagado|anticipo|senal)\b/;
 
 export function guessBudgetColumns(headers: string[]): Partial<Record<BudgetField, number>> {
   const out: Partial<Record<BudgetField, number>> = {};
   const used = new Set<number>();
   const cells = headers.map(plain);
   for (const field of BUDGET_ORDER) {
-    const i = cells.findIndex((h, idx) => !used.has(idx) && h.length <= 40 && BUDGET_WORDS[field].some((w) => (w.length <= 3 ? h === w || h === `${w}.` : h.includes(w))));
+    const i = cells.findIndex(
+      (h, idx) =>
+        !used.has(idx) &&
+        h.length <= 40 &&
+        BUDGET_WORDS[field].some((w) => (w.length <= 3 ? h === w || h === `${w}.` : h.includes(w))),
+    );
     if (i >= 0) {
       out[field] = i;
       used.add(i);
@@ -655,7 +899,10 @@ const CATEGORY_WORDS: [string, string[]][] = [
 /** The product category a budget line most likely belongs to, from the words of its concept; "otros" when none fits. */
 export function guessBudgetCategory(concept: string): string {
   const p = plain(concept);
-  return CATEGORY_WORDS.find(([, words]) => words.some((w) => new RegExp(`\\b${w}`).test(p)))?.[0] ?? "otros";
+  return (
+    CATEGORY_WORDS.find(([, words]) => words.some((w) => new RegExp(`\\b${w}`).test(p)))?.[0] ??
+    "otros"
+  );
 }
 
 /**
@@ -663,18 +910,29 @@ export function guessBudgetCategory(concept: string): string {
  * quantity, or with only a total, becomes one unit at the line's total. Returns null for rows that
  * are not lines (no concept, no amount, or a totals row).
  */
-export function budgetLineFrom(row: { concept: string; quantity: number | null; unit_price: number | null; total: number | null }): BudgetDraft | null {
+export function budgetLineFrom(row: {
+  concept: string;
+  quantity: number | null;
+  unit_price: number | null;
+  total: number | null;
+}): BudgetDraft | null {
   const concept = tidyLine(row.concept);
   if (letters(concept) < 2 || SUMMARY_ROW.test(plain(concept))) return null;
   if (row.unit_price === null && row.total === null) return null;
   const qty = row.quantity !== null && row.quantity > 0 ? row.quantity : 1;
   const total = row.total ?? qty * (row.unit_price ?? 0);
   const cents = (n: number) => Math.round(n * 100) / 100;
-  const line = (quantity: number, unit_price: number): BudgetDraft => ({ concept, category: guessBudgetCategory(concept), quantity, unit_price: Math.max(0, cents(unit_price)) });
+  const line = (quantity: number, unit_price: number): BudgetDraft => ({
+    concept,
+    category: guessBudgetCategory(concept),
+    quantity,
+    unit_price: Math.max(0, cents(unit_price)),
+  });
   if (!Number.isInteger(qty)) return line(1, total);
   const unit = row.unit_price ?? total / qty;
   // When quantity × price does not give the stated total, the total wins.
-  if (row.total !== null && Math.abs(qty * cents(unit) - row.total) > 0.01) return line(1, row.total);
+  if (row.total !== null && Math.abs(qty * cents(unit) - row.total) > 0.01)
+    return line(1, row.total);
   return line(qty, unit);
 }
 
@@ -695,16 +953,39 @@ export function readBudgetMatrix(matrix: string[][]): BudgetDraft[] {
   const data = rows.slice(headerAt + 1);
   if (headerAt < 0 || mapping.concept === undefined) {
     // No usable header: the wordiest column is the concept, and the numeric columns are quantity, price and total in that order.
-    const cols = Array.from({ length: width }, (_, i) => data.map((r) => r[i] ?? "").filter(Boolean));
-    const numeric = cols.map((c, i) => ({ i, share: c.length ? c.filter((v) => parseAmount(v) !== null).length / c.length : 0, n: c.length }));
-    const texty = cols.map((c, i) => ({ i, score: c.filter((v) => parseAmount(v) === null).reduce((s, v) => s + letters(v), 0) })).sort((a, b) => b.score - a.score)[0];
-    const nums = numeric.filter((c) => c.n > 0 && c.share >= 0.6 && c.i !== texty?.i && mapping.quantity !== c.i && mapping.unit_price !== c.i && mapping.total !== c.i).map((c) => c.i);
+    const cols = Array.from({ length: width }, (_, i) =>
+      data.map((r) => r[i] ?? "").filter(Boolean),
+    );
+    const numeric = cols.map((c, i) => ({
+      i,
+      share: c.length ? c.filter((v) => parseAmount(v) !== null).length / c.length : 0,
+      n: c.length,
+    }));
+    const texty = cols
+      .map((c, i) => ({
+        i,
+        score: c.filter((v) => parseAmount(v) === null).reduce((s, v) => s + letters(v), 0),
+      }))
+      .sort((a, b) => b.score - a.score)[0];
+    const nums = numeric
+      .filter(
+        (c) =>
+          c.n > 0 &&
+          c.share >= 0.6 &&
+          c.i !== texty?.i &&
+          mapping.quantity !== c.i &&
+          mapping.unit_price !== c.i &&
+          mapping.total !== c.i,
+      )
+      .map((c) => c.i);
     mapping = { ...mapping };
     if (mapping.concept === undefined && texty) mapping.concept = texty.i;
     if (headerAt < 0) {
       const [first, second, third] = nums;
-      if (first !== undefined && second !== undefined && third !== undefined) mapping = { ...mapping, quantity: first, unit_price: second, total: third };
-      else if (first !== undefined && second !== undefined) mapping = { ...mapping, quantity: first, total: second };
+      if (first !== undefined && second !== undefined && third !== undefined)
+        mapping = { ...mapping, quantity: first, unit_price: second, total: third };
+      else if (first !== undefined && second !== undefined)
+        mapping = { ...mapping, quantity: first, total: second };
       else if (first !== undefined) mapping = { ...mapping, total: first };
     }
   }
@@ -712,9 +993,17 @@ export function readBudgetMatrix(matrix: string[][]): BudgetDraft[] {
     const col = mapping[field];
     return col === undefined ? "" : (row[col] ?? "");
   };
-  const num = (row: string[], field: BudgetField) => (at(row, field) ? parseAmount(at(row, field)) : null);
+  const num = (row: string[], field: BudgetField) =>
+    at(row, field) ? parseAmount(at(row, field)) : null;
   return data
-    .map((row) => budgetLineFrom({ concept: at(row, "concept"), quantity: num(row, "quantity"), unit_price: num(row, "unit_price"), total: num(row, "total") }))
+    .map((row) =>
+      budgetLineFrom({
+        concept: at(row, "concept"),
+        quantity: num(row, "quantity"),
+        unit_price: num(row, "unit_price"),
+        total: num(row, "total"),
+      }),
+    )
     .filter((l): l is BudgetDraft => l !== null);
 }
 
@@ -726,7 +1015,9 @@ export type BudgetSection<T> = { category: string; items: T[]; subtotal: number 
  * Budget lines grouped by category for the PDF. Lines keep the order given (their position);
  * categories appear in the order of their first line. Struck-out lines stay listed but add nothing.
  */
-export function budgetSections<T extends BudgetLine & { category: string | null }>(items: T[]): BudgetSection<T>[] {
+export function budgetSections<T extends BudgetLine & { category: string | null }>(
+  items: T[],
+): BudgetSection<T>[] {
   const sections: BudgetSection<T>[] = [];
   for (const item of items) {
     const category = item.category ?? "otros";
@@ -744,9 +1035,16 @@ export function budgetSections<T extends BudgetLine & { category: string | null 
 /* ---------- Planner's weddings ---------- */
 
 /** Nearest wedding first: upcoming ones by date, then the ones already held, most recent first. */
-export function sortByNearestDate<T extends { wedding_date: string }>(weddings: T[], now: Date = new Date()): T[] {
-  const upcoming = weddings.filter((w) => daysUntil(w.wedding_date, now) >= 0).sort((a, b) => a.wedding_date.localeCompare(b.wedding_date));
-  const past = weddings.filter((w) => daysUntil(w.wedding_date, now) < 0).sort((a, b) => b.wedding_date.localeCompare(a.wedding_date));
+export function sortByNearestDate<T extends { wedding_date: string }>(
+  weddings: T[],
+  now: Date = new Date(),
+): T[] {
+  const upcoming = weddings
+    .filter((w) => daysUntil(w.wedding_date, now) >= 0)
+    .sort((a, b) => a.wedding_date.localeCompare(b.wedding_date));
+  const past = weddings
+    .filter((w) => daysUntil(w.wedding_date, now) < 0)
+    .sort((a, b) => b.wedding_date.localeCompare(a.wedding_date));
   return [...upcoming, ...past];
 }
 
@@ -818,13 +1116,23 @@ export function sameProductName(a: string, b: string): boolean {
   return norm(a) !== "" && norm(a) === norm(b);
 }
 
-type PriceLike = { id: string; supplier_id: string; product_name: string; unit_price: number; valid_from: string | null };
+type PriceLike = {
+  id: string;
+  supplier_id: string;
+  product_name: string;
+  unit_price: number;
+  valid_from: string | null;
+};
 
 /**
  * Supplier prices that apply today to a product name: for each supplier the latest one already in force
  * (no start date counts as always in force), cheapest first.
  */
-export function currentSupplierPrices<T extends PriceLike>(name: string, prices: T[], today: string): T[] {
+export function currentSupplierPrices<T extends PriceLike>(
+  name: string,
+  prices: T[],
+  today: string,
+): T[] {
   const bySupplier = new Map<string, T>();
   for (const p of prices) {
     if (!sameProductName(p.product_name, name)) continue;

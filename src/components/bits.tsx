@@ -4,13 +4,30 @@ import { cn } from "@/lib/utils";
 import { useSignedUrls } from "@/lib/media";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Option } from "@/lib/labels";
+import { tr } from "@/lib/i18n";
 
-export function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+export function Field({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <div className={cn("grid gap-1.5", className)}>
-      <Label className="text-xs font-normal uppercase tracking-wider text-muted-foreground">{label}</Label>
+      <Label className="text-xs font-normal uppercase tracking-wider text-muted-foreground">
+        {label}
+      </Label>
       {children}
     </div>
   );
@@ -35,8 +52,8 @@ export function SimpleSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled ?? false}>
-      <SelectTrigger className={className} aria-label={label ?? placeholder ?? "Seleccionar"}>
-        <SelectValue placeholder={placeholder ?? "Seleccionar"} />
+      <SelectTrigger className={className} aria-label={label ?? placeholder ?? tr("Seleccionar")}>
+        <SelectValue placeholder={placeholder ?? tr("Seleccionar")} />
       </SelectTrigger>
       <SelectContent>
         {options.map((o) => (
@@ -58,21 +75,45 @@ const TONES = {
   dark: "bg-primary text-primary-foreground",
 } as const;
 
-export function Pill({ tone = "neutral", children, className }: { tone?: keyof typeof TONES; children: ReactNode; className?: string }) {
+export function Pill({
+  tone = "neutral",
+  children,
+  className,
+}: {
+  tone?: keyof typeof TONES;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap", TONES[tone], className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        TONES[tone],
+        className,
+      )}
+    >
       {children}
     </span>
   );
 }
 
-export function MediaImage({ path, alt, className }: { path: string | null; alt: string; className?: string }) {
+export function MediaImage({
+  path,
+  alt,
+  className,
+}: {
+  path: string | null;
+  alt: string;
+  className?: string;
+}) {
   const { data } = useSignedUrls(path ? [path] : []);
   const url = path ? data?.[path] : undefined;
   if (!url) {
     return (
-      <div className={cn("flex items-center justify-center bg-muted text-muted-foreground", className)}>
-        {!path && <ImageIcon className="size-6 opacity-40" aria-label="Sin imagen" />}
+      <div
+        className={cn("flex items-center justify-center bg-muted text-muted-foreground", className)}
+      >
+        {!path && <ImageIcon className="size-6 opacity-40" aria-label={tr("Sin imagen")} />}
       </div>
     );
   }
@@ -109,14 +150,27 @@ export function FileButton({
           if (files.length) onFiles(files);
         }}
       />
-      <Button type="button" variant={variant} disabled={disabled ?? false} onClick={() => ref.current?.click()}>
+      <Button
+        type="button"
+        variant={variant}
+        disabled={disabled ?? false}
+        onClick={() => ref.current?.click()}
+      >
         <Upload /> {label}
       </Button>
     </>
   );
 }
 
-export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; title: string; children?: ReactNode }) {
+export function PageHeader({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow?: string;
+  title: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">

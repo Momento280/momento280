@@ -5,6 +5,7 @@ import { meQuery } from "@/lib/queries";
 import { AppShell } from "@/components/app-shell";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
+import { setLang, tr } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -12,7 +13,11 @@ export const Route = createFileRoute("/_authenticated")({
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
   },
-  loader: ({ context }) => context.queryClient.ensureQueryData(meQuery),
+  loader: async ({ context }) => {
+    const me = await context.queryClient.ensureQueryData(meQuery);
+    if (me) setLang(me.lang);
+    return me;
+  },
   component: Layout,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -27,8 +32,10 @@ function Layout() {
     return (
       <div className="flex min-h-screen items-center justify-center px-6 text-center">
         <div className="max-w-sm">
-          <h1 className="text-3xl">Tu cuenta aún no tiene acceso</h1>
-          <p className="mt-2 text-muted-foreground">Escríbenos y el equipo de Momento280 te dará acceso a tu boda.</p>
+          <h1 className="text-3xl">{tr("Tu cuenta aún no tiene acceso")}</h1>
+          <p className="mt-2 text-muted-foreground">
+            {tr("Escríbenos y el equipo de Momento280 te dará acceso a tu boda.")}
+          </p>
           <Button
             className="mt-6"
             onClick={async () => {
@@ -38,7 +45,7 @@ function Layout() {
               void navigate({ to: "/auth", replace: true });
             }}
           >
-            Cerrar sesión
+            {tr("Cerrar sesión")}
           </Button>
         </div>
       </div>
