@@ -56,3 +56,4 @@ use the editor.
 - Leads are deleted via `deleteLeads` (`src/lib/leads.ts`, also clears `leads/<id>/` files); `leads.is_demo` flags seed data.
 - The couple photo (`weddings.couple_photo_path`, files in `weddings/<id>/couple/`) is set only via the `set_couple_photo` RPC. Why: planners cannot update weddings.
 - Links in emails use `APP_URL` in `src/lib/notification-emails.server.ts`.
+- Wedding status colours are `WEDDING_STATUS_COLORS` in `labels.ts`; `cancelada` is a status, not a step (`WEDDING_STEPS`). Stored PDFs preview via `PdfThumbnail` (`pdf-viewer.tsx`). Why: one list per meaning, one PDF renderer.

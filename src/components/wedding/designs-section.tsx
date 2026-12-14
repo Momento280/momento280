@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, FileText, MessageSquare, PenLine, Plus, Trash2 } from "lucide-react";
+import { Check, Download, MessageSquare, PenLine, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +9,7 @@ import { DESIGN_STATUSES, ROLE_LABELS, labelOf } from "@/lib/labels";
 import { formatDateTime } from "@/lib/rules";
 import { downloadMedia, removeImages, uploadImage, useSignedUrls } from "@/lib/media";
 import { emailNotificationsSoon } from "@/lib/notify-emails";
-import { PdfViewer } from "@/components/pdf-viewer";
+import { PdfThumbnail, PdfViewer } from "@/components/pdf-viewer";
 import { EmptyState, Field, FileButton, MediaImage, Pill, SimpleSelect } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -63,10 +63,7 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
                 className="group overflow-hidden rounded-xl border bg-card text-left shadow-soft transition-colors hover:border-gold"
               >
                 {d.file_type === "pdf" ? (
-                  <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-secondary text-muted-foreground">
-                    <FileText className="size-10" />
-                    <span className="text-xs tracking-widest uppercase">PDF</span>
-                  </div>
+                  <PdfThumbnail path={d.file_path} label={`Primera página de ${d.name} versión ${d.version}`} className="aspect-[4/3] w-full" />
                 ) : (
                   <MediaImage path={d.file_path} alt={`${d.name} versión ${d.version}`} className="aspect-[4/3] w-full" />
                 )}

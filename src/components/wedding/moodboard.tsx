@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Download, FileText, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Wedding } from "@/lib/queries";
 import { downloadMedia, isPdfPath, mediaFileName, removeImages, uploadFile, uploadImage, useSignedUrls } from "@/lib/media";
-import { PdfViewer } from "@/components/pdf-viewer";
+import { PdfThumbnail, PdfViewer } from "@/components/pdf-viewer";
 import { FileButton, MediaImage } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -140,14 +140,15 @@ export function Moodboard({ wedding, canEdit }: { wedding: Wedding; canEdit: boo
             return (
               <div key={p} className="relative">
                 {isPdfPath(p) ? (
-                  <div className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 rounded-lg border bg-secondary/60 p-3 text-center" data-testid="moodboard-pdf">
-                    <FileText className="size-9 text-gold" aria-hidden />
-                    <p className="line-clamp-2 w-full text-sm break-words">{name}</p>
-                    <div className="flex flex-wrap justify-center gap-1.5">
-                      <Button variant="outline" size="sm" onClick={() => setViewing(p)}>
-                        Abrir
-                      </Button>
-                      <Button variant="outline" size="icon" className="size-8" aria-label={`Descargar ${name}`} onClick={() => downloadMedia(p, name).catch(() => toast.error("No se ha podido descargar el archivo."))}>
+                  <div className="relative overflow-hidden rounded-lg border" data-testid="moodboard-pdf">
+                    <button type="button" aria-label={`Abrir ${name}`} onClick={() => setViewing(p)} className="block w-full cursor-zoom-in">
+                      <PdfThumbnail path={p} label={`Primera página de ${name}`} className="aspect-[4/5] w-full transition-transform duration-300 hover:scale-[1.03]" />
+                    </button>
+                    <div className="absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 bg-background/90 py-1.5 pr-1.5 pl-3">
+                      <p className="truncate text-sm" title={name}>
+                        {name}
+                      </p>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={`Descargar ${name}`} onClick={() => downloadMedia(p, name).catch(() => toast.error("No se ha podido descargar el archivo."))}>
                         <Download />
                       </Button>
                     </div>

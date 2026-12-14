@@ -1,12 +1,13 @@
 import { Check } from "lucide-react";
-import { WEDDING_STATUSES } from "@/lib/labels";
+import { CANCELLED_STATUS, WEDDING_STEPS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 export function StatusSteps({ status }: { status: string }) {
-  const current = WEDDING_STATUSES.findIndex((s) => s.value === status);
+  const current = WEDDING_STEPS.findIndex((s) => s.value === status);
+  if (status === CANCELLED_STATUS) return <p className="rounded-lg bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">Boda cancelada</p>;
   return (
-    <ol className="grid gap-3 sm:grid-cols-3 sm:gap-x-2 sm:gap-y-5 lg:grid-cols-6">
-      {WEDDING_STATUSES.map((s, i) => (
+    <ol className="grid gap-3 sm:grid-cols-3 sm:gap-x-2 sm:gap-y-5 lg:grid-cols-7">
+      {WEDDING_STEPS.map((s, i) => (
         <li key={s.value} className="flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2" aria-current={i === current ? "step" : undefined}>
           <span
             className={cn(

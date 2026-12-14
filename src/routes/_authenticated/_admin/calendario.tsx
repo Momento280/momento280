@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { localDay } from "@/lib/rules";
 import { allWeddingClientsQuery, appointmentsQuery, meQuery, usersQuery, weddingsQuery } from "@/lib/queries";
-import { APPOINTMENT_COLORS, APPOINTMENT_TYPES, ROLE_LABELS, labelOf } from "@/lib/labels";
+import { APPOINTMENT_COLORS, CANCELLED_STATUS, APPOINTMENT_TYPES, ROLE_LABELS, WEDDING_STATUSES, WEDDING_STATUS_COLORS, labelOf } from "@/lib/labels";
 import { Field, PageHeader, SimpleSelect } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,9 @@ import { Textarea } from "@/components/ui/textarea";
 type Appointment = Tables<"appointments">;
 type Attendee = { user_id: string; name: string; email: string; role: string };
 type Draft = { id: string | null; title: string; type: string; start: string; end: string; location: string; wedding: string; attendees: string[]; description: string };
-type CalEvent = { title: string; start: Date; end: Date; allDay: boolean; resource: { appointment: Appointment } | { weddingId: string } };
+type CalEvent = { title: string; start: Date; end: Date; allDay: boolean; resource: { appointment: Appointment } | { weddingId: string; status: string } };
+
+const appointmentProps = (a: Appointment) => ({ style: { backgroundColor: APPOINTMENT_COLORS[a.appointment_type] ?? "#8a8a8a", borderColor: "transparent" } });
 
 function EventLabel({ event }: { event: CalEvent }) {
   if (!("weddingId" in event.resource)) return <>{event.title}</>;
@@ -64,12 +66,12 @@ function CalendarPage() {
 
   const events = useMemo<CalEvent[]>(
     () => [
-      ...weddings.map((w) => ({ title: w.name, start: localDay(w.wedding_date), end: localDay(w.wedding_date), allDay: true, resource: { weddingId: w.id } })),
+      ...weddings.map((w) => ({ title: w.name, start: localDay(w.wedding_date), end: localDay(w.wedding_date), allDay: true, resource: { weddingId: w.id, status: w.status } })),
       ...appointments.map((a) => ({ title: a.title, start: new Date(a.start_at), end: new Date(a.end_at), allDay: false, resource: { appointment: a } })),
     ],
     [appointments, weddings],
   );
-  const activeWeddings = weddings.filter((w) => w.status !== "entregado" || w.id === draft?.wedding);
+  const activeWeddings = weddings.filter((w) => (w.status !== "entregado" && w.status !== CANCELLED_STATUS) || w.id === draft?.wedding);
   const wedding = weddings.find((w) => w.id === draft?.wedding);
   const candidates = wedding ? users.filter((u) => u.id === wedding.planner_id || clients.some((c) => c.wedding_id === wedding.id && c.user_id === u.id)) : [];
 
@@ -132,16 +134,24 @@ function CalendarPage() {
           <Plus /> Nueva cita
         </Button>
       </PageHeader>
-      <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        {APPOINTMENT_TYPES.map((t) => (
-          <li key={t.value} className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full" style={{ backgroundColor: APPOINTMENT_COLORS[t.value] }} /> {t.label}
-          </li>
-        ))}
-        <li className="flex items-center gap-1.5">
-          <Gem className="size-3.5 text-gold-deep" aria-hidden /> Boda
-        </li>
-      </ul>
+      <div className="mb-4 grid gap-1.5 text-sm text-muted-foreground">
+        <ul aria-label="Citas" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <li className="w-14 text-xs tracking-widest uppercase">Citas</li>
+          {APPOINTMENT_TYPES.map((t) => (
+            <li key={t.value} className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: APPOINTMENT_COLORS[t.value] }} /> {t.label}
+            </li>
+          ))}
+        </ul>
+        <ul aria-label="Bodas" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <li className="w-14 text-xs tracking-widest uppercase">Bodas</li>
+          {WEDDING_STATUSES.map((s) => (
+            <li key={s.value} className="flex items-center gap-1.5">
+              <Gem className="size-3.5" style={{ color: WEDDING_STATUS_COLORS[s.value]?.bg }} aria-hidden /> {s.label}
+            </li>
+          ))}
+        </ul>
+      </div>
       <div className="m280-calendar rounded-xl border bg-card p-3 shadow-soft sm:p-4">
         <Calendar<CalEvent>
           localizer={localizer}
@@ -160,11 +170,12 @@ function CalendarPage() {
           allDayAccessor="allDay"
           components={{ event: EventLabel }}
           onSelectEvent={(e) => ("weddingId" in e.resource ? void navigate({ to: "/bodas/$bodaId", params: { bodaId: e.resource.weddingId } }) : edit(e.resource.appointment))}
-          eventPropGetter={(e) =>
-            "weddingId" in e.resource
-              ? { className: "m280-wedding-event" }
-              : { style: { backgroundColor: APPOINTMENT_COLORS[e.resource.appointment.appointment_type] ?? "#8a8a8a", borderColor: "transparent" } }
-          }
+          tooltipAccessor={(e) => ("weddingId" in e.resource ? `Boda · ${e.title} · ${labelOf(WEDDING_STATUSES, e.resource.status)}` : e.title)}
+          eventPropGetter={(e) => {
+            if (!("weddingId" in e.resource)) return appointmentProps(e.resource.appointment);
+            const color = WEDDING_STATUS_COLORS[e.resource.status];
+            return { className: "m280-wedding-event", ...(color ? { style: { backgroundColor: color.bg, color: color.fg } } : {}) };
+          }}
         />
       </div>
 

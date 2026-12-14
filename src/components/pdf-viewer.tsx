@@ -1,8 +1,61 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Button } from "@/components/ui/button";
+import { useSignedUrls } from "@/lib/media";
 import { cn } from "@/lib/utils";
+
+async function openPdf(url: string) {
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  return pdfjs.getDocument({ url });
+}
+
+const THUMBNAIL_WIDTH = 480;
+
+/** First page of a stored PDF as a small picture; a document icon while it loads or when it cannot be read. */
+export function PdfThumbnail({ path, label, className }: { path: string | null; label: string; className?: string }) {
+  const { data } = useSignedUrls(path ? [path] : []);
+  const url = path ? data?.[path] : undefined;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    let task: { destroy: () => Promise<void> } | undefined;
+    setReady(false);
+    void (async () => {
+      const loading = await openPdf(url);
+      task = loading;
+      const doc = await loading.promise;
+      const page = await doc.getPage(1);
+      const canvas = canvasRef.current;
+      if (cancelled || !canvas) return;
+      const viewport = page.getViewport({ scale: THUMBNAIL_WIDTH / page.getViewport({ scale: 1 }).width });
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvas, viewport }).promise;
+      if (!cancelled) setReady(true);
+    })().catch(() => undefined);
+    return () => {
+      cancelled = true;
+      void task?.destroy();
+    };
+  }, [url]);
+
+  return (
+    <div className={cn("relative overflow-hidden bg-secondary", className)}>
+      {!ready && (
+        <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+          <FileText className="size-9 opacity-50" aria-hidden />
+        </div>
+      )}
+      <canvas ref={canvasRef} role="img" aria-label={label} data-testid="pdf-thumbnail" data-ready={ready} className={cn("size-full object-cover object-top", !ready && "invisible")} />
+      <span className="absolute top-2 left-2 rounded bg-foreground/80 px-1.5 py-0.5 text-[0.625rem] font-medium tracking-widest text-background uppercase">PDF</span>
+    </div>
+  );
+}
 
 /** Shows a PDF page by page. Pages are drawn here because phones only show the first page of an embedded PDF. */
 export function PdfViewer({ url, className }: { url: string; className?: string }) {
@@ -17,9 +70,7 @@ export function PdfViewer({ url, className }: { url: string; className?: string 
     setDoc(null);
     setFailed(false);
     void (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-      const loading = pdfjs.getDocument({ url });
+      const loading = await openPdf(url);
       task = loading;
       const loaded = await loading.promise;
       if (!cancelled) {

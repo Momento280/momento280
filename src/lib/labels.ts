@@ -32,8 +32,14 @@ export const WEDDING_STATUSES: Option[] = [
   { value: "en_diseno", label: "En diseño" },
   { value: "disenos_aprobados", label: "Diseños aprobados" },
   { value: "en_produccion", label: "En producción" },
+  { value: "montaje", label: "Montaje" },
   { value: "entregado", label: "Entregado" },
+  { value: "cancelada", label: "Cancelada" },
 ];
+
+/** A cancelled wedding is off the usual path: it is a status, not a step. */
+export const CANCELLED_STATUS = "cancelada";
+export const WEDDING_STEPS: Option[] = WEDDING_STATUSES.filter((s) => s.value !== CANCELLED_STATUS);
 
 export const PROSPECT_STATUSES: Option[] = [
   { value: "nuevo", label: "Nuevo" },
@@ -129,6 +135,18 @@ export const APPOINTMENT_COLORS: Record<string, string> = {
   reunion_diseno: "#7b5ea7",
   entrega: "#d98a3d",
   otro: "#8a8a8a",
+};
+
+/** Calendar colour of a wedding by status: background and the text that reads on it. */
+export const WEDDING_STATUS_COLORS: Record<string, { bg: string; fg: string }> = {
+  presupuesto_solicitado: { bg: "#8a8a8a", fg: "#ffffff" },
+  presupuesto_aceptado: { bg: "#c9a96e", fg: "#2b2418" },
+  en_diseno: { bg: "#7b5ea7", fg: "#ffffff" },
+  disenos_aprobados: { bg: "#2f8f9d", fg: "#ffffff" },
+  en_produccion: { bg: "#3b6fb6", fg: "#ffffff" },
+  montaje: { bg: "#d98a3d", fg: "#ffffff" },
+  entregado: { bg: "#4a9b6e", fg: "#ffffff" },
+  cancelada: { bg: "#c0504d", fg: "#ffffff" },
 };
 
 export const ROLE_LABELS: Record<string, string> = {
