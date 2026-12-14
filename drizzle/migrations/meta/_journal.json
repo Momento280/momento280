@@ -99,6 +99,13 @@
       "when": 1797256493851,
       "tag": "0013_profiles_lang",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797263839028,
+      "tag": "0014_supplier_price_categories",
+      "breakpoints": true
     }
   ]
 }

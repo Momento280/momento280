@@ -1150,3 +1150,173 @@ export function suggestedSalePrice(cost: number): number {
   while (marginPct(cents / 100, cost) <= MIN_SUGGESTED_MARGIN) cents += 1;
   return cents / 100;
 }
+
+/* ---------- Supplier price CSV ---------- */
+
+/** Cells of a CSV text: `;` or `,` as separator (whichever the first line uses most), quoted cells, blank lines dropped. */
+export function parseCsv(text: string): string[][] {
+  const src = text.replace(/^\uFEFF/, "");
+  const firstLine = src.split(/\r?\n/, 1)[0] ?? "";
+  const count = (ch: string) => {
+    let n = 0;
+    let quoted = false;
+    for (const c of firstLine) {
+      if (c === '"') quoted = !quoted;
+      else if (c === ch && !quoted) n += 1;
+    }
+    return n;
+  };
+  const sep = count(";") > 0 && count(";") >= count(",") ? ";" : ",";
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src.charAt(i);
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (src.charAt(i + 1) === '"') {
+        cell += '"';
+        i += 1;
+      } else quoted = false;
+    } else if (c === '"' && cell.trim() === "") {
+      cell = "";
+      quoted = true;
+    } else if (c === sep) {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src.charAt(i + 1) === "\n") i += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += c;
+  }
+  if (cell !== "" || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows.map((r) => r.map((c) => c.trim())).filter((r) => r.some((c) => c !== ""));
+}
+
+export type PriceCategory = { value: string; es: string; en: string };
+export type PriceImportRow = {
+  /** Row in the file, the header being row 1. */
+  row: number;
+  product: string;
+  supplier: string;
+  category: string;
+  unit_price: number;
+  unit_label: string;
+  description: string | null;
+  notes: string | null;
+};
+export type PriceImportError = {
+  row: number;
+  issue: "product" | "supplier" | "category" | "price";
+  /** What the file said, empty when the cell was blank. */
+  value: string;
+};
+
+const PRICE_CSV_FIELDS = [
+  ["product", ["producto", "product", "nombre"]],
+  ["supplier", ["proveedor", "supplier"]],
+  ["category", ["categoria", "category"]],
+  ["price", ["precio unitario", "precio", "unit price", "price"]],
+  ["unit", ["unidad", "unit"]],
+  ["description", ["descripcion", "description"]],
+  ["notes", ["notas", "notes"]],
+] as const;
+type PriceCsvField = (typeof PRICE_CSV_FIELDS)[number][0];
+
+const csvKey = (s: string) =>
+  plain(s)
+    .replace(/[\s_]+/g, " ")
+    .replace(/\s*\/\s*/g, "/");
+
+const PRICE_UNITS: Record<string, string> = {
+  unidad: "unidades",
+  unidades: "unidades",
+  ud: "unidades",
+  uds: "unidades",
+  u: "unidades",
+  unit: "unidades",
+  units: "unidades",
+  m2: "m2",
+  "metro cuadrado": "m2",
+  "metros cuadrados": "m2",
+  m: "metros",
+  ml: "metros",
+  metro: "metros",
+  metros: "metros",
+  "metro lineal": "metros",
+  "metros lineales": "metros",
+  h: "horas",
+  hora: "horas",
+  horas: "horas",
+  plancha: "planchas",
+  planchas: "planchas",
+};
+
+/** The unit a price is stored with: one of the app's units when the text names it, units when empty, the text itself otherwise. */
+export function priceUnit(text: string): string {
+  const key = csvKey(text).replace(/²/g, "2").replace(/\.$/, "");
+  if (key === "") return "unidades";
+  return PRICE_UNITS[key] ?? text.trim();
+}
+
+/** The example file offered for download: the header and two made-up prices. */
+export const PRICE_CSV_TEMPLATE = [
+  "producto;proveedor;categoria;precio_unitario;unidad;descripcion;notas",
+  "Impresión digital A3;Imprenta Ejemplo;Impresión;12,50;unidad;Papel 300 g a una cara;Pedido mínimo 10 unidades",
+  "Tablero DM 10 mm;Carpintería Ejemplo;Carpintería;38,00;m²;Cortado a medida;",
+].join("\r\n");
+
+/**
+ * Supplier prices in a CSV: columns found by their header name (or by position when the first row is not a header);
+ * a row without product, supplier, a known category or a valid price is reported instead of imported.
+ */
+export function readPriceCsv(
+  text: string,
+  categories: PriceCategory[],
+): { rows: PriceImportRow[]; errors: PriceImportError[] } {
+  const matrix = parseCsv(text);
+  const head = (matrix[0] ?? []).map(csvKey);
+  const hasHeader = head.some((h) => h === "producto" || h === "product");
+  const index = Object.fromEntries(
+    PRICE_CSV_FIELDS.map(([field, names], i) => [
+      field,
+      hasHeader ? head.findIndex((h) => (names as readonly string[]).includes(h)) : i,
+    ]),
+  ) as Record<PriceCsvField, number>;
+  const rows: PriceImportRow[] = [];
+  const errors: PriceImportError[] = [];
+  matrix.slice(hasHeader ? 1 : 0).forEach((cells, i) => {
+    const row = i + (hasHeader ? 2 : 1);
+    const at = (field: PriceCsvField) => cells[index[field]] ?? "";
+    const fail = (issue: PriceImportError["issue"], value: string) => {
+      errors.push({ row, issue, value });
+    };
+    if (!at("product")) return fail("product", "");
+    if (!at("supplier")) return fail("supplier", "");
+    const wanted = csvKey(at("category"));
+    const category = categories.find((c) =>
+      [c.value, c.es, c.en].some((n) => csvKey(n) === wanted),
+    );
+    if (!category) return fail("category", at("category"));
+    const price = at("price") ? parseAmount(at("price")) : null;
+    if (price === null || price < 0) return fail("price", at("price"));
+    rows.push({
+      row,
+      product: at("product"),
+      supplier: at("supplier"),
+      category: category.value,
+      unit_price: price,
+      unit_label: priceUnit(at("unit")),
+      description: at("description") || null,
+      notes: at("notes") || null,
+    });
+  });
+  return { rows, errors };
+}

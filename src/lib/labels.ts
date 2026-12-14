@@ -91,6 +91,19 @@ export const PRODUCT_CATEGORIES: Option[] = [
   opt("otros", "Otros", "Other"),
 ];
 
+/** Categories of a supplier price: what is bought, not the piece it ends up in. */
+export const SUPPLIER_PRICE_CATEGORIES: (Option & Both)[] = [
+  opt("impresion", "Impresión", "Printing"),
+  opt("carpinteria", "Carpintería", "Carpentry"),
+  opt("transporte", "Transporte", "Transport"),
+  opt("materiales", "Materiales", "Materials"),
+  opt("metacrilato", "Metacrilato", "Acrylic"),
+  opt("sobres", "Sobres", "Envelopes"),
+  opt("foam_lona", "Foam/Lona", "Foam/Banner"),
+  opt("soportes", "Soportes", "Stands"),
+  opt("otros", "Otros", "Other"),
+];
+
 export const DESIGN_STATUSES: Option[] = [
   opt("propuesta", "Propuesta", "Proposal"),
   opt("en_revision", "En revisión", "In review"),

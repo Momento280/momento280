@@ -501,3 +501,84 @@ describe("supplier prices", () => {
     expect(suggestedSalePrice(0)).toBe(0);
   });
 });
+
+describe("supplier price CSV", () => {
+  const cats = [
+    { value: "impresion", es: "Impresión", en: "Printing" },
+    { value: "foam_lona", es: "Foam/Lona", en: "Foam/Banner" },
+    { value: "carpinteria", es: "Carpintería", en: "Carpentry" },
+  ];
+
+  it("reads semicolons with decimal commas and commas with decimal points", async () => {
+    const { readPriceCsv } = await import("@/lib/rules");
+    const semi = readPriceCsv(
+      "\uFEFFproducto;proveedor;categoria;precio_unitario;unidad;descripcion;notas\r\nImpresión digital A3;BCN Brand;Impresión;12,50;m²;Papel 300 g;Mínimo 10\r\n",
+      cats,
+    );
+    expect(semi.errors).toEqual([]);
+    expect(semi.rows).toEqual([
+      {
+        row: 2,
+        product: "Impresión digital A3",
+        supplier: "BCN Brand",
+        category: "impresion",
+        unit_price: 12.5,
+        unit_label: "m2",
+        description: "Papel 300 g",
+        notes: "Mínimo 10",
+      },
+    ]);
+    const comma = readPriceCsv(
+      'producto,proveedor,categoria,precio_unitario,unidad,descripcion,notas\n"Lona, 2 m",Aubert,foam / lona,"1.250,50",,,\n',
+      cats,
+    );
+    expect(comma.rows[0]).toMatchObject({
+      product: "Lona, 2 m",
+      category: "foam_lona",
+      unit_price: 1250.5,
+      unit_label: "unidades",
+      description: null,
+      notes: null,
+    });
+  });
+
+  it("reports rows missing a required value or with an unknown category instead of importing them", async () => {
+    const { readPriceCsv } = await import("@/lib/rules");
+    const { rows, errors } = readPriceCsv(
+      [
+        "producto;proveedor;categoria;precio_unitario",
+        ";Aubert;Impresión;3",
+        "Sobre;;Impresión;3",
+        "Sobre;Aubert;Flores;3",
+        "Sobre;Aubert;Impresión;abc",
+        "Sobre;Aubert;Impresión;",
+        "Sobre;Aubert;Printing;0,80",
+      ].join("\n"),
+      cats,
+    );
+    expect(errors).toEqual([
+      { row: 2, issue: "product", value: "" },
+      { row: 3, issue: "supplier", value: "" },
+      { row: 4, issue: "category", value: "Flores" },
+      { row: 5, issue: "price", value: "abc" },
+      { row: 6, issue: "price", value: "" },
+    ]);
+    expect(rows.map((r) => [r.row, r.unit_price])).toEqual([[7, 0.8]]);
+  });
+
+  it("maps written units to the app's units and keeps unknown ones", async () => {
+    const { priceUnit } = await import("@/lib/rules");
+    expect(priceUnit("")).toBe("unidades");
+    expect(priceUnit("Unidad")).toBe("unidades");
+    expect(priceUnit("metro lineal")).toBe("metros");
+    expect(priceUnit("m²")).toBe("m2");
+    expect(priceUnit("kg")).toBe("kg");
+  });
+
+  it("offers a template that reads as two valid prices", async () => {
+    const { PRICE_CSV_TEMPLATE, readPriceCsv } = await import("@/lib/rules");
+    const { rows, errors } = readPriceCsv(PRICE_CSV_TEMPLATE, cats);
+    expect(errors).toEqual([]);
+    expect(rows).toHaveLength(2);
+  });
+});

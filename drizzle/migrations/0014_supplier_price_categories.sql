@@ -1,0 +1,2 @@
+ALTER TABLE public.supplier_prices DROP CONSTRAINT supplier_prices_category_check;
+ALTER TABLE public.supplier_prices ADD CONSTRAINT supplier_prices_category_check CHECK (category = ANY (ARRAY['impresion','carpinteria','transporte','materiales','metacrilato','sobres','foam_lona','soportes','otros','welcome','seating_plan','minutas','meseros','senalizacion']));

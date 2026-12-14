@@ -1,15 +1,16 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { supplierPricesQuery, suppliersQuery } from "@/lib/queries";
-import { PRODUCT_CATEGORIES, UNIT_LABELS, labelOf } from "@/lib/labels";
+import { SUPPLIER_PRICE_CATEGORIES, UNIT_LABELS, labelOf } from "@/lib/labels";
 import { formatDate, formatEUR, suggestedSalePrice } from "@/lib/rules";
 import { EmptyState, Field, PageHeader, SimpleSelect } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { ImportSupplierPricesDialog } from "@/components/supplier-price-import";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -80,6 +81,7 @@ function SupplierPricesPage() {
   const navigate = Route.useNavigate();
   const qc = useQueryClient();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [importing, setImporting] = useState(false);
   const supplierFilter = search.proveedor ?? ALL;
   const categoryFilter = search.categoria ?? ALL;
   const refresh = () => qc.invalidateQueries({ queryKey: ["supplier-prices"] });
@@ -155,9 +157,18 @@ function SupplierPricesPage() {
   return (
     <div>
       <PageHeader eyebrow={tr("Producción")} title={tr("Precios proveedores")}>
-        <Button variant="gold" disabled={suppliers.length === 0} onClick={() => setDraft(blank())}>
-          <Plus /> {tr("Nuevo precio")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setImporting(true)}>
+            <Upload /> {tr("Importar CSV")}
+          </Button>
+          <Button
+            variant="gold"
+            disabled={suppliers.length === 0}
+            onClick={() => setDraft(blank())}
+          >
+            <Plus /> {tr("Nuevo precio")}
+          </Button>
+        </div>
       </PageHeader>
       <p className="mb-5 max-w-3xl text-sm text-muted-foreground">
         {tr(
@@ -180,7 +191,7 @@ function SupplierPricesPage() {
           className="w-56"
           value={categoryFilter}
           onChange={(v) => setFilter("categoria", v)}
-          options={[{ value: ALL, label: tr("Todas las categorías") }, ...PRODUCT_CATEGORIES]}
+          options={[{ value: ALL, label: tr("Todas las categorías") }, ...SUPPLIER_PRICE_CATEGORIES]}
         />
       </div>
       {suppliers.length === 0 ? (
@@ -226,7 +237,7 @@ function SupplierPricesPage() {
                     )}
                   </TableCell>
                   <TableCell>{p.supplier?.name ?? "—"}</TableCell>
-                  <TableCell>{labelOf(PRODUCT_CATEGORIES, p.category)}</TableCell>
+                  <TableCell>{labelOf(SUPPLIER_PRICE_CATEGORIES, p.category)}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">
                     {formatEUR(p.unit_price)}{" "}
                     <span className="text-xs text-muted-foreground">
@@ -275,6 +286,16 @@ function SupplierPricesPage() {
           </Table>
         </div>
       )}
+      <ImportSupplierPricesDialog
+        open={importing}
+        onOpenChange={setImporting}
+        prices={prices}
+        suppliers={suppliers}
+        onDone={() => {
+          void refresh();
+          void qc.invalidateQueries({ queryKey: ["suppliers"] });
+        }}
+      />
       <Dialog open={draft !== null} onOpenChange={(o) => !o && setDraft(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
@@ -309,7 +330,7 @@ function SupplierPricesPage() {
                   label={tr("Categoría")}
                   value={draft.category}
                   onChange={(category) => setDraft({ ...draft, category })}
-                  options={PRODUCT_CATEGORIES}
+                  options={SUPPLIER_PRICE_CATEGORIES}
                 />
               </Field>
               <Field label={tr("Precio unitario (€)")}>
@@ -327,7 +348,11 @@ function SupplierPricesPage() {
                   label={tr("Unidad")}
                   value={draft.unit}
                   onChange={(unit) => setDraft({ ...draft, unit })}
-                  options={UNIT_LABELS}
+                  options={
+                    UNIT_LABELS.some((u) => u.value === draft.unit)
+                      ? UNIT_LABELS
+                      : [...UNIT_LABELS, { value: draft.unit, label: draft.unit }]
+                  }
                 />
               </Field>
               <Field label={tr("Válido desde")}>
