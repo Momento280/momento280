@@ -58,5 +58,5 @@ use the editor.
 - Email links: `APP_URL`.
 - Wedding status colours: `WEDDING_STATUS_COLORS`; `cancelada` is a status, not a step (`WEDDING_STEPS`). PDF previews: `PdfThumbnail`.
 - Design change requests: `design_modifications` (admin sets status); counter `modificationUsage`, per piece name. `CostsPanel`, `ImportBudgetDialog`, `AddLineControls` serve weddings and prospects.
-- Invoices: `create_invoice` RPC; trigger numbers and locks on issue; issuer `studio_settings` (read: admin, issued-invoice viewers). `supplier_prices` match and CSV import (`readPriceCsv`): `rules.ts`; categories `SUPPLIER_PRICE_CATEGORIES`.
+- Invoices: `create_invoice` RPC; trigger numbers and locks on issue; issuer `studio_settings` (read: admin, issued-invoice viewers). `supplier_prices` match, CSV import: `rules.ts`.
 - UI text: Spanish in `tr()` (`src/lib/i18n.ts`), English in `translations/en.json` (tested), never at module scope; `labels.ts` has `es`/`en`; language: `profiles.lang`.
