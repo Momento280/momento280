@@ -15,8 +15,19 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-type Item = Tables<"budget_items">;
-type Cost = Tables<"budget_item_costs"> & { supplier: { name: string } | null };
+type Item = { id: string; name: string; quantity: number; unit_price: number; rejected?: boolean | null };
+type CostTable = "budget_item_costs" | "prospect_item_costs";
+type CostRow = Omit<Tables<"budget_item_costs">, "id" | "budget_item_id" | "created_at" | "updated_at">;
+/** A cost of a budget line, whichever table it is stored in. */
+export type Cost = CostRow & { id: string; item_id: string; supplier: { name: string } | null };
+
+async function saveCost(table: CostTable, itemId: string, id: string | null, row: CostRow) {
+  const stamped = { ...row, updated_at: new Date().toISOString() };
+  if (table === "budget_item_costs") {
+    return id ? supabase.from(table).update(stamped).eq("id", id) : supabase.from(table).insert({ ...row, budget_item_id: itemId });
+  }
+  return id ? supabase.from(table).update(stamped).eq("id", id) : supabase.from(table).insert({ ...row, prospect_item_id: itemId });
+}
 type Draft = {
   id: string | null;
   itemId: string;
@@ -46,14 +57,27 @@ export function CostsTab({ weddingId }: { weddingId: string }) {
   const qc = useQueryClient();
   const { data: budget } = useQuery(budgetQuery(weddingId));
   const { data: costs } = useQuery(budgetItemCostsQuery(weddingId));
+  if (!budget || !costs) return <p className="text-sm text-muted-foreground">Cargando costes…</p>;
+  return (
+    <CostsPanel
+      items={budget.items}
+      costs={costs.map((c) => ({ ...c, item_id: c.budget_item_id }))}
+      table="budget_item_costs"
+      emptyHint="Añade primero los conceptos en la pestaña Presupuesto; después podrás registrar lo que cuesta cada uno."
+      onChanged={() => qc.invalidateQueries({ queryKey: ["weddings"] })}
+    />
+  );
+}
+
+/** What each budget line costs (supplier, hours, own material) and the margin it leaves. Team only. */
+export function CostsPanel({ items, costs, table, emptyHint, onChanged }: { items: Item[]; costs: Cost[]; table: CostTable; emptyHint: string; onChanged: () => unknown }) {
   const { data: suppliers = [] } = useQuery(suppliersQuery);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["weddings"] });
+  const refresh = onChanged;
 
   const save = useMutation({
     mutationFn: async (d: Draft) => {
       const row = {
-        budget_item_id: d.itemId,
         cost_type: d.type,
         description: d.description.trim(),
         supplier_id: d.type === "proveedor" && d.supplier !== NO_SUPPLIER ? d.supplier : null,
@@ -62,9 +86,7 @@ export function CostsTab({ weddingId }: { weddingId: string }) {
         unit_label: d.unit,
         notes: d.notes.trim() || null,
       };
-      const res = d.id
-        ? await supabase.from("budget_item_costs").update({ ...row, updated_at: new Date().toISOString() }).eq("id", d.id)
-        : await supabase.from("budget_item_costs").insert(row);
+      const res = await saveCost(table, d.itemId, d.id, row);
       if (res.error) throw new Error(res.error.message);
     },
     onSuccess: () => {
@@ -76,23 +98,21 @@ export function CostsTab({ weddingId }: { weddingId: string }) {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("budget_item_costs").delete().eq("id", id);
+      const { error } = await supabase.from(table).delete().eq("id", id);
       if (error) throw new Error(error.message);
     },
     onSuccess: refresh,
     onError: () => toast.error("No se ha podido quitar el coste."),
   });
 
-  if (!budget || !costs) return <p className="text-sm text-muted-foreground">Cargando costes…</p>;
-  const items = budget.items;
   if (items.length === 0) {
-    return <EmptyState title="Sin líneas de presupuesto" hint="Añade primero los conceptos en la pestaña Presupuesto; después podrás registrar lo que cuesta cada uno." />;
+    return <EmptyState title="Sin líneas de presupuesto" hint={emptyHint} />;
   }
 
   const pvpTotal = budgetTotal(items);
   const costTotal = itemCostTotal(costs);
   const total: Margin | null = costs.length > 0 ? marginOf(pvpTotal, costTotal) : null;
-  const withoutCosts = items.filter((i) => !costs.some((c) => c.budget_item_id === i.id)).length;
+  const withoutCosts = items.filter((i) => !costs.some((c) => c.item_id === i.id)).length;
   const quantityOk = draft ? number(draft.quantity) > 0 : false;
   const priceOk = draft ? draft.price.trim() !== "" && number(draft.price) >= 0 : false;
 
@@ -121,7 +141,7 @@ export function CostsTab({ weddingId }: { weddingId: string }) {
           <ItemCosts
             key={item.id}
             item={item}
-            costs={costs.filter((c) => c.budget_item_id === item.id)}
+            costs={costs.filter((c) => c.item_id === item.id)}
             onAdd={() =>
               setDraft({ id: null, itemId: item.id, itemName: item.name, description: "", quantity: "1", notes: "", ...typeDefaults("proveedor") })
             }

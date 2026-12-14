@@ -322,6 +322,65 @@ export type Database = {
           },
         ]
       }
+      design_modifications: {
+        Row: {
+          created_at: string
+          description: string
+          design_id: string
+          id: string
+          requested_by: string | null
+          requested_by_name: string | null
+          resolved_at: string | null
+          status: string
+          wedding_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          design_id: string
+          id?: string
+          requested_by?: string | null
+          requested_by_name?: string | null
+          resolved_at?: string | null
+          status?: string
+          wedding_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          design_id?: string
+          id?: string
+          requested_by?: string | null
+          requested_by_name?: string | null
+          resolved_at?: string | null
+          status?: string
+          wedding_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_modifications_design_id_fkey"
+            columns: ["design_id"]
+            isOneToOne: false
+            referencedRelation: "designs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_modifications_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "design_modifications_wedding_id_fkey"
+            columns: ["wedding_id"]
+            isOneToOne: false
+            referencedRelation: "weddings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       designs: {
         Row: {
           created_at: string
@@ -815,6 +874,64 @@ export type Database = {
           },
         ]
       }
+      prospect_item_costs: {
+        Row: {
+          cost_type: string
+          created_at: string
+          description: string
+          id: string
+          notes: string | null
+          prospect_item_id: string
+          quantity: number
+          supplier_id: string | null
+          unit_label: string | null
+          unit_price: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cost_type: string
+          created_at?: string
+          description: string
+          id?: string
+          notes?: string | null
+          prospect_item_id: string
+          quantity?: number
+          supplier_id?: string | null
+          unit_label?: string | null
+          unit_price?: number
+          updated_at?: string
+        }
+        Update: {
+          cost_type?: string
+          created_at?: string
+          description?: string
+          id?: string
+          notes?: string | null
+          prospect_item_id?: string
+          quantity?: number
+          supplier_id?: string | null
+          unit_label?: string | null
+          unit_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prospect_item_costs_prospect_item_id_fkey"
+            columns: ["prospect_item_id"]
+            isOneToOne: false
+            referencedRelation: "prospect_budget_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prospect_item_costs_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prospects: {
         Row: {
           assigned_to: string | null
@@ -1194,6 +1311,7 @@ export type Database = {
       can_access_wedding: { Args: { _wedding_id: string }; Returns: boolean }
       can_edit_seating: { Args: { _wedding_id: string }; Returns: boolean }
       can_manage_couple_photo: { Args: { _name: string }; Returns: boolean }
+      can_upload_design: { Args: { _name: string }; Returns: boolean }
       convert_prospect_to_wedding: {
         Args: {
           _guests: number
@@ -1231,6 +1349,10 @@ export type Database = {
       }
       import_guests: {
         Args: { _rows: Json; _wedding_id: string }
+        Returns: number
+      }
+      import_prospect_items: {
+        Args: { _prospect_id: string; _replace: boolean; _rows: Json }
         Returns: number
       }
       is_wedding_staff: { Args: { _wedding_id: string }; Returns: boolean }

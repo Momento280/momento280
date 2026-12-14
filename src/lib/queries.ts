@@ -138,11 +138,12 @@ export const designsQuery = (id: string) =>
   queryOptions({
     queryKey: ["weddings", id, "designs"],
     queryFn: async () => {
-      const [designs, comments] = await Promise.all([
+      const [designs, comments, modifications] = await Promise.all([
         supabase.from("designs").select("*").eq("wedding_id", id).order("created_at", { ascending: false }),
         supabase.from("design_comments").select("*").eq("wedding_id", id).order("created_at"),
+        supabase.from("design_modifications").select("*").eq("wedding_id", id).order("created_at"),
       ]);
-      return { designs: must(designs), comments: must(comments) };
+      return { designs: must(designs), comments: must(comments), modifications: must(modifications) };
     },
   });
 
@@ -247,12 +248,13 @@ export const prospectQuery = (id: string) =>
   queryOptions({
     queryKey: ["prospects", id],
     queryFn: async () => {
-      const [prospect, items] = await Promise.all([
+      const [prospect, items, costs] = await Promise.all([
         supabase.from("prospects").select("*").eq("id", id).maybeSingle(),
         supabase.from("prospect_budget_items").select("*").eq("prospect_id", id).order("position").order("created_at"),
+        supabase.from("prospect_item_costs").select("*, supplier:suppliers(name), item:prospect_budget_items!inner(prospect_id)").eq("item.prospect_id", id).order("created_at"),
       ]);
       const p = maybe<Prospect>(prospect);
       if (!p) return null;
-      return { prospect: p, items: must(items) };
+      return { prospect: p, items: must(items), costs: must(costs) };
     },
   });

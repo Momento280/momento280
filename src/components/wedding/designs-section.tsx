@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, MessageSquare, PenLine, Plus, Trash2 } from "lucide-react";
+import { Check, Download, MessageSquare, PenLine, PenTool, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { designsQuery, type Role } from "@/lib/queries";
-import { DESIGN_STATUSES, ROLE_LABELS, labelOf } from "@/lib/labels";
-import { formatDateTime } from "@/lib/rules";
-import { downloadMedia, removeImages, uploadImage, useSignedUrls } from "@/lib/media";
+import { designsQuery, meQuery, type Role } from "@/lib/queries";
+import { DESIGN_STATUSES, MODIFICATION_STATUSES, ROLE_LABELS, labelOf } from "@/lib/labels";
+import { designFileType, extraModificationIds, formatDateTime, modificationUsage } from "@/lib/rules";
+import { downloadMedia, removeImages, uploadFile, uploadImage, useSignedUrls } from "@/lib/media";
 import { emailNotificationsSoon } from "@/lib/notify-emails";
 import { PdfThumbnail, PdfViewer } from "@/components/pdf-viewer";
 import { EmptyState, Field, FileButton, MediaImage, Pill, SimpleSelect } from "@/components/bits";
@@ -17,6 +17,27 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 type Design = Tables<"designs">;
+type Modification = Tables<"design_modifications">;
+
+/** The included modifications belong to the piece (Welcome, Minutas…), whichever version they were asked on. */
+const samePiece = (a: Design, b: Design) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+
+function modificationTone(status: string) {
+  if (status === "completed") return "green" as const;
+  if (status === "rejected") return "red" as const;
+  if (status === "pending") return "gold" as const;
+  return "neutral" as const;
+}
+
+/** Illustrator files cannot be shown in the browser: an icon stands in for them. */
+function AiFile({ className }: { className?: string }) {
+  return (
+    <div className={`flex flex-col items-center justify-center gap-2 bg-secondary text-muted-foreground ${className ?? ""}`} data-testid="design-ai">
+      <PenTool className="size-10" aria-hidden />
+      <span className="text-xs tracking-widest uppercase">Illustrator · .ai</span>
+    </div>
+  );
+}
 
 function tone(status: string) {
   if (status === "aprobado") return "green" as const;
@@ -31,18 +52,23 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
   const [openId, setOpenId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const isAdmin = role === "admin";
+  const canUpload = isAdmin || role === "planner";
   const refresh = () => {
     emailNotificationsSoon();
     return qc.invalidateQueries({ queryKey: ["weddings", weddingId, "designs"] });
   };
 
   if (!data) return <p className="text-sm text-muted-foreground">Cargando diseños…</p>;
-  const { designs, comments } = data;
+  const { designs, comments, modifications } = data;
   const open = designs.find((d) => d.id === openId) ?? null;
+  const pieceModifications = (d: Design) => {
+    const ids = new Set(designs.filter((x) => samePiece(x, d)).map((x) => x.id));
+    return modifications.filter((m) => ids.has(m.design_id));
+  };
 
   return (
     <div className="grid gap-5">
-      {isAdmin && (
+      {canUpload && (
         <div className="flex justify-end">
           <Button variant="gold" onClick={() => setUploading(true)}>
             <Plus /> Subir diseño
@@ -50,7 +76,7 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
         </div>
       )}
       {designs.length === 0 ? (
-        <EmptyState title="Aún no hay diseños" hint={isAdmin ? "Sube la primera propuesta." : "Os avisaremos en cuanto subamos la primera propuesta."} />
+        <EmptyState title="Aún no hay diseños" hint={canUpload ? "Sube la primera propuesta." : "Os avisaremos en cuanto subamos la primera propuesta."} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {designs.map((d) => {
@@ -62,7 +88,9 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
                 onClick={() => setOpenId(d.id)}
                 className="group overflow-hidden rounded-xl border bg-card text-left shadow-soft transition-colors hover:border-gold"
               >
-                {d.file_type === "pdf" ? (
+                {d.file_type === "ai" ? (
+                  <AiFile className="aspect-[4/3] w-full" />
+                ) : d.file_type === "pdf" ? (
                   <PdfThumbnail path={d.file_path} label={`Primera página de ${d.name} versión ${d.version}`} className="aspect-[4/3] w-full" />
                 ) : (
                   <MediaImage path={d.file_path} alt={`${d.name} versión ${d.version}`} className="aspect-[4/3] w-full" />
@@ -75,6 +103,7 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
                     <p className="flex items-center gap-1 text-xs text-muted-foreground">
                       <MessageSquare className="size-3" /> {count} {count === 1 ? "comentario" : "comentarios"}
                     </p>
+                    <p className="text-xs text-muted-foreground">{modificationUsage(pieceModifications(d)).label}</p>
                   </div>
                   <Pill tone={tone(d.status)}>{labelOf(DESIGN_STATUSES, d.status)}</Pill>
                 </div>
@@ -88,12 +117,14 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
         <DesignDialog
           design={open}
           comments={comments.filter((c) => c.design_id === open.id)}
+          modifications={pieceModifications(open)}
+          versions={designs.filter((x) => samePiece(x, open))}
           role={role}
           onClose={() => setOpenId(null)}
           onChanged={refresh}
         />
       )}
-      {isAdmin && <UploadDialog weddingId={weddingId} names={[...new Set(designs.map((d) => d.name))]} open={uploading} onOpenChange={setUploading} onDone={refresh} />}
+      {canUpload && <UploadDialog byTeam={isAdmin} weddingId={weddingId} names={[...new Set(designs.map((d) => d.name))]} open={uploading} onOpenChange={setUploading} onDone={refresh} />}
     </div>
   );
 }
@@ -101,12 +132,16 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
 function DesignDialog({
   design,
   comments,
+  modifications,
+  versions,
   role,
   onClose,
   onChanged,
 }: {
   design: Design;
   comments: Tables<"design_comments">[];
+  modifications: Modification[];
+  versions: Design[];
   role: Role;
   onClose: () => void;
   onChanged: () => void;
@@ -114,11 +149,12 @@ function DesignDialog({
   const [text, setText] = useState("");
   const isAdmin = role === "admin";
   const isPdf = design.file_type === "pdf";
+  const isAi = design.file_type === "ai";
   const { data: urls } = useSignedUrls(isPdf && design.file_path ? [design.file_path] : []);
   const pdfUrl = design.file_path ? urls?.[design.file_path] : undefined;
   const download = () => {
     if (!design.file_path) return;
-    const ext = design.file_path.split(".").pop() ?? (isPdf ? "pdf" : "jpg");
+    const ext = design.file_path.split(".").pop() ?? (isPdf ? "pdf" : isAi ? "ai" : "jpg");
     downloadMedia(design.file_path, `${design.name} v${design.version}.${ext}`).catch(() => toast.error("No se ha podido descargar el archivo."));
   };
 
@@ -168,14 +204,19 @@ function DesignDialog({
         </DialogHeader>
         <div className="grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="grid min-w-0 content-start gap-3">
-            {isPdf ? (
+            {isAi ? (
+              <div className="grid gap-2">
+                <AiFile className="aspect-[4/3] w-full rounded-lg" />
+                <p className="text-sm text-muted-foreground">Los archivos de Illustrator no se pueden ver aquí. Descargadlo para abrirlo.</p>
+              </div>
+            ) : isPdf ? (
               pdfUrl ? <PdfViewer url={pdfUrl} /> : <p className="rounded-lg bg-secondary p-10 text-center text-sm text-muted-foreground">Abriendo PDF…</p>
             ) : (
               <MediaImage path={design.file_path} alt={`${design.name} versión ${design.version}`} className="max-h-[60vh] w-full rounded-lg object-contain bg-secondary" />
             )}
             {design.file_path && (
               <Button variant="outline" className="justify-self-start" onClick={download}>
-                <Download /> Descargar {isPdf ? "PDF" : "imagen"}
+                <Download /> Descargar {isPdf ? "PDF" : isAi ? "archivo .ai" : "imagen"}
               </Button>
             )}
           </div>
@@ -192,6 +233,8 @@ function DesignDialog({
                 </Button>
               )}
             </div>
+            <Modifications design={design} modifications={modifications} versions={versions} role={role} onChanged={onChanged} />
+            <h3 className="eyebrow">Comentarios</h3>
             <ul className="grid gap-3">
               {comments.length === 0 && <li className="text-sm text-muted-foreground">Todavía no hay comentarios.</li>}
               {comments.map((c) => (
@@ -205,7 +248,7 @@ function DesignDialog({
               ))}
             </ul>
             <Field label={isAdmin ? "Responder" : "Vuestro comentario"}>
-              <Textarea aria-label="Comentario" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={isAdmin ? "" : "Contadnos qué os gustaría cambiar…"} />
+              <Textarea aria-label="Comentario" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={isAdmin ? "" : "Dudas o comentarios sobre el diseño…"} />
             </Field>
             <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
               {isAdmin ? (
@@ -217,11 +260,8 @@ function DesignDialog({
                   <Button variant="gold" size="xl" disabled={act.isPending || design.status === "aprobado"} onClick={() => act.mutate({ status: "aprobado", ...(text.trim() ? { comment: text.trim() } : {}) })}>
                     <Check /> Aprobar diseño
                   </Button>
-                  <Button variant="outline" size="xl" disabled={!text.trim() || act.isPending} onClick={() => act.mutate({ status: "cambios_solicitados", comment: text.trim() })}>
-                    <PenLine /> Pedir cambios
-                  </Button>
-                  <Button variant="ghost" disabled={!text.trim() || act.isPending} onClick={() => act.mutate({ comment: text.trim() })}>
-                    Solo comentar
+                  <Button variant="outline" disabled={!text.trim() || act.isPending} onClick={() => act.mutate({ comment: text.trim() })}>
+                    <MessageSquare /> Enviar comentario
                   </Button>
                 </>
               )}
@@ -233,25 +273,139 @@ function DesignDialog({
   );
 }
 
-function UploadDialog({ weddingId, names, open, onOpenChange, onDone }: { weddingId: string; names: string[]; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
+/** Requests to change a design: who asked what, how it is going, and how many of the included ones are used. */
+function Modifications({ design, modifications, versions, role, onChanged }: { design: Design; modifications: Modification[]; versions: Design[]; role: Role; onChanged: () => void }) {
+  const { data: me } = useQuery(meQuery);
+  const isAdmin = role === "admin";
+  const [asking, setAsking] = useState(false);
+  const [text, setText] = useState("");
+  const usage = modificationUsage(modifications);
+  const extras = extraModificationIds(modifications);
+  const fail = () => toast.error("No se ha podido guardar.");
+
+  const request = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("design_modifications").insert({ design_id: design.id, wedding_id: design.wedding_id, requested_by: me?.id ?? null, description: text.trim() });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      toast.success("Modificación solicitada. El equipo ha sido avisado.");
+      setText("");
+      setAsking(false);
+      onChanged();
+    },
+    onError: fail,
+  });
+  const setStatus = useMutation({
+    mutationFn: async (p: { id: string; status: string }) => {
+      const { error } = await supabase.from("design_modifications").update({ status: p.status }).eq("id", p.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: onChanged,
+    onError: fail,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("design_modifications").delete().eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: onChanged,
+    onError: () => toast.error("No se ha podido eliminar la solicitud."),
+  });
+
+  return (
+    <section aria-label="Modificaciones" className="grid gap-3 rounded-lg border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="eyebrow">Modificaciones</h3>
+        <Pill tone={usage.extra > 0 ? "red" : "neutral"}>
+          <span data-testid="modifications-used">{usage.label}</span>
+        </Pill>
+      </div>
+      {modifications.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Todavía no se ha pedido ninguna modificación.</p>
+      ) : (
+        <ul className="grid gap-2">
+          {modifications.map((m) => {
+            const version = versions.find((v) => v.id === m.design_id)?.version;
+            const canDelete = isAdmin || (m.requested_by === me?.id && m.status === "pending");
+            return (
+              <li key={m.id} className="grid gap-2 rounded-lg bg-secondary/60 p-3" data-testid="modification">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm whitespace-pre-line">{m.description}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {m.requested_by_name ?? "Usuario"} · {formatDateTime(m.created_at)}
+                      {versions.length > 1 && version ? ` · v${version}` : ""}
+                    </p>
+                  </div>
+                  {canDelete && (
+                    <Button variant="ghost" size="icon" className="size-8" aria-label="Eliminar solicitud" disabled={remove.isPending} onClick={() => remove.mutate(m.id)}>
+                      <Trash2 />
+                    </Button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAdmin ? (
+                    <SimpleSelect label="Estado de la modificación" className="h-8 w-40" value={m.status} onChange={(status) => setStatus.mutate({ id: m.id, status })} options={MODIFICATION_STATUSES} />
+                  ) : (
+                    <Pill tone={modificationTone(m.status)}>{labelOf(MODIFICATION_STATUSES, m.status)}</Pill>
+                  )}
+                  {extras.has(m.id) && <Pill tone="red">Adicional (con sobrecoste)</Pill>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {!isAdmin &&
+        (asking ? (
+          <div className="grid gap-2">
+            {usage.nextIsExtra && (
+              <p className="flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium" role="alert">
+                <TriangleAlert className="size-4 shrink-0" aria-hidden /> Modificación adicional (con sobrecoste)
+              </p>
+            )}
+            <Textarea aria-label="Descripción de la modificación" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Contadnos qué hay que cambiar…" />
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={!text.trim() || !me || request.isPending} onClick={() => request.mutate()}>
+                Enviar solicitud
+              </Button>
+              <Button variant="ghost" onClick={() => setAsking(false)}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="outline" size="xl" onClick={() => setAsking(true)}>
+            <PenLine /> Solicitar modificación
+          </Button>
+        ))}
+    </section>
+  );
+}
+
+function UploadDialog({ byTeam, weddingId, names, open, onOpenChange, onDone }: { byTeam: boolean; weddingId: string; names: string[]; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const save = useMutation({
     mutationFn: async () => {
       if (!file) return;
-      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-      const file_path = await uploadImage(`weddings/${weddingId}/designs`, file);
-      const { error } = await supabase.from("designs").insert({ wedding_id: weddingId, name: name.trim(), file_path, file_type: isPdf ? "pdf" : "image" });
+      const file_type = designFileType(file.name, file.type);
+      if (!file_type) throw new Error("formato");
+      const folder = `weddings/${weddingId}/designs`;
+      // Illustrator files reach the browser without a usable type, so theirs is set from the extension.
+      const file_path = file_type === "ai" ? await uploadFile(folder, file) : await uploadImage(folder, file);
+      const { error } = await supabase.from("designs").insert({ wedding_id: weddingId, name: name.trim(), file_path, file_type });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      toast.success("Diseño subido. Planner y novios han sido avisados.");
+      toast.success(byTeam ? "Diseño subido. Planner y novios han sido avisados." : "Diseño subido. El equipo y los novios han sido avisados.");
       setName("");
       setFile(null);
       onOpenChange(false);
       onDone();
     },
-    onError: () => toast.error("No se ha podido subir el diseño."),
+    onError: (e) => toast.error(e.message === "formato" ? "Formato no admitido. Sube una imagen, un PDF o un archivo .ai." : "No se ha podido subir el diseño."),
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -269,7 +423,7 @@ function UploadDialog({ weddingId, names, open, onOpenChange, onDone }: { weddin
           </datalist>
         </Field>
         <div className="flex items-center gap-3">
-          <FileButton label="Elegir imagen o PDF" accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf" onFiles={(f) => setFile(f[0] ?? null)} />
+          <FileButton label="Elegir imagen, PDF o .ai" accept=".png,.jpg,.jpeg,.webp,.pdf,.ai,image/png,image/jpeg,image/webp,application/pdf,application/postscript,application/illustrator" onFiles={(f) => setFile(f[0] ?? null)} />
           {file && <span className="truncate text-sm text-muted-foreground">{file.name}</span>}
         </div>
         <DialogFooter>

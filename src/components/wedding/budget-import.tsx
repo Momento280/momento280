@@ -21,16 +21,15 @@ const price = (r: Row) => Math.max(0, parseAmount(r.unit_price) ?? 0);
 
 /** Upload a budget made elsewhere, check its lines in an editable preview and turn them into budget lines. Team only. */
 export function ImportBudgetDialog({
-  weddingId,
+  target,
   existingLines,
-  previousFile,
   open,
   onOpenChange,
   onDone,
 }: {
-  weddingId: string;
+  /** A wedding keeps the original file next to its budget; a prospect only gets the lines. */
+  target: { weddingId: string; previousFile: string | null } | { prospectId: string };
   existingLines: number;
-  previousFile: string | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onDone: () => void;
@@ -87,14 +86,19 @@ export function ImportBudgetDialog({
     mutationFn: async (list: Row[]) => {
       if (!file) throw new Error("archivo");
       const payload = list.filter((r) => r.concept.trim()).map((r) => ({ name: r.concept.trim(), category: r.category, quantity: qty(r), unit_price: price(r) }));
+      if ("prospectId" in target) {
+        const { data, error } = await supabase.rpc("import_prospect_items", { _prospect_id: target.prospectId, _rows: payload, _replace: mode === "replace" });
+        if (error) throw new Error(error.message);
+        return data;
+      }
       // The original file is kept as a reference next to the budget.
-      const path = await uploadFile(`weddings/${weddingId}/budget`, file);
-      const { data, error } = await supabase.rpc("import_budget_items", { _wedding_id: weddingId, _rows: payload, _replace: mode === "replace", _file_path: path, _file_name: file.name });
+      const path = await uploadFile(`weddings/${target.weddingId}/budget`, file);
+      const { data, error } = await supabase.rpc("import_budget_items", { _wedding_id: target.weddingId, _rows: payload, _replace: mode === "replace", _file_path: path, _file_name: file.name });
       if (error) {
         await removeImages([path]);
         throw new Error(error.message);
       }
-      if (previousFile) await removeImages([previousFile]);
+      if (target.previousFile) await removeImages([target.previousFile]);
       return data;
     },
     onSuccess: (count) => {

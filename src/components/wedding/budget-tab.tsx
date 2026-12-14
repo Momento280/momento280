@@ -218,9 +218,8 @@ export function BudgetTab({
       )}
       {canEdit && (
         <ImportBudgetDialog
-          weddingId={weddingId}
+          target={{ weddingId, previousFile: budget?.source_file_path ?? null }}
           existingLines={items.length}
-          previousFile={budget?.source_file_path ?? null}
           open={importing}
           onOpenChange={setImporting}
           onDone={() => void refresh()}

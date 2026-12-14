@@ -29,6 +29,7 @@ export async function uploadImage(folder: string, file: File): Promise<string> {
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
+  ai: "application/postscript",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   xls: "application/vnd.ms-excel",
   csv: "text/csv",

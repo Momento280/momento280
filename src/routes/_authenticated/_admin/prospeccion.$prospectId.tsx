@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Download, Heart, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, FileUp, Heart, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +10,8 @@ import { budgetPdfName, downloadBudgetPdf } from "@/lib/budget-pdf";
 import { budgetTotal, daysSince, formatEUR, formatShortDate, prospectNeedsFollowup } from "@/lib/rules";
 import { BudgetLines, type BudgetLinePatch } from "@/components/budget-lines";
 import { EmptyState, Field, Pill, SimpleSelect } from "@/components/bits";
+import { ImportBudgetDialog } from "@/components/wedding/budget-import";
+import { CostsPanel } from "@/components/wedding/costs-tab";
 import { prospectTone } from "@/components/prospect-bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -35,12 +37,13 @@ function ProspectPage() {
   const { prospectId } = Route.useParams();
   const { data } = useSuspenseQuery(prospectQuery(prospectId));
   if (!data) return <RouteNotFound />;
-  return <ProspectView key={data.prospect.id} prospect={data.prospect} items={data.items} />;
+  return <ProspectView key={data.prospect.id} prospect={data.prospect} items={data.items} costs={data.costs} />;
 }
 
-type Item = NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof prospectQuery>["queryFn"]>>>>["items"][number];
+type ProspectData = NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof prospectQuery>["queryFn"]>>>>;
+type Item = ProspectData["items"][number];
 
-function ProspectView({ prospect, items }: { prospect: Prospect; items: Item[] }) {
+function ProspectView({ prospect, items, costs }: { prospect: Prospect; items: Item[]; costs: ProspectData["costs"] }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { data: users } = useSuspenseQuery(usersQuery);
@@ -50,6 +53,7 @@ function ProspectView({ prospect, items }: { prospect: Prospect; items: Item[] }
   const fail = () => toast.error("No se ha podido guardar.");
   const [converting, setConverting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [form, setForm] = useState({
     name: prospect.contact_name,
     email: prospect.contact_email ?? "",
@@ -227,13 +231,16 @@ function ProspectView({ prospect, items }: { prospect: Prospect; items: Item[] }
               <span className="font-display text-3xl" data-testid="prospect-total">
                 {formatEUR(budgetTotal(items))}
               </span>
+              <Button variant="outline" onClick={() => setImporting(true)}>
+                <FileUp /> Importar presupuesto
+              </Button>
               <Button variant="outline" disabled={items.length === 0 || pdf.isPending} onClick={() => pdf.mutate()}>
                 <Download /> Descargar PDF
               </Button>
             </div>
           </div>
           {items.length === 0 ? (
-            <EmptyState title="Presupuesto vacío" hint="Añade productos del catálogo o una línea libre." />
+            <EmptyState title="Presupuesto vacío" hint="Añade productos del catálogo, una línea libre o importa un presupuesto hecho fuera." />
           ) : (
             <BudgetLines items={items} editable onUpdate={(id, patch) => updateItem.mutate({ id, patch })} onRemove={(id) => removeItem.mutate(id)} onReorder={(ids) => reorder.mutate(ids)} />
           )}
@@ -254,8 +261,20 @@ function ProspectView({ prospect, items }: { prospect: Prospect; items: Item[] }
             </Button>
           </div>
         </section>
+
+        <section aria-label="Costes y margen" className="grid content-start gap-4">
+          <h2 className="text-2xl">Costes y margen</h2>
+          <CostsPanel
+            items={items}
+            costs={costs.map((c) => ({ ...c, item_id: c.prospect_item_id }))}
+            table="prospect_item_costs"
+            emptyHint="Añade primero las líneas del presupuesto; después podrás registrar lo que cuesta cada una."
+            onChanged={refresh}
+          />
+        </section>
       </div>
 
+      <ImportBudgetDialog target={{ prospectId: prospect.id }} existingLines={items.length} open={importing} onOpenChange={setImporting} onDone={() => void refresh()} />
       {converting && <ConvertDialog prospect={prospect} lines={items.length} onClose={() => setConverting(false)} />}
 
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
@@ -302,7 +321,7 @@ function ConvertDialog({ prospect, lines, onClose }: { prospect: Prospect; lines
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Convertir en boda</DialogTitle>
           <DialogDescription>
-            Se crea una boda nueva con {lines === 1 ? "la línea" : `las ${lines} líneas`} del presupuesto. El prospecto pasa a «Aceptado» y queda enlazado a la boda.
+            Se crea una boda nueva con {lines === 1 ? "la línea" : `las ${lines} líneas`} del presupuesto y sus costes. El prospecto pasa a «Aceptado» y queda enlazado a la boda.
             {prospect.wedding_date ? ` Fecha prevista: ${formatShortDate(prospect.wedding_date)}.` : ""}
           </DialogDescription>
         </DialogHeader>

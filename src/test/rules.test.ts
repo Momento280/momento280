@@ -427,3 +427,31 @@ describe("couple initials for a wedding without photo", () => {
     expect(coupleInitials("  ")).toBe("");
   });
 });
+
+describe("design modifications", () => {
+  const mod = (id: string, status = "pending") => ({ id, status, created_at: `2026-12-0${id}T10:00:00Z` });
+  it("counts used modifications against the 2 included", async () => {
+    const { modificationUsage, INCLUDED_MODIFICATIONS } = await import("@/lib/rules");
+    expect(INCLUDED_MODIFICATIONS).toBe(2);
+    expect(modificationUsage([mod("1")]).label).toBe("1/2 modificaciones usadas");
+    expect(modificationUsage([mod("1")]).nextIsExtra).toBe(false);
+    expect(modificationUsage([mod("1"), mod("2", "completed")]).nextIsExtra).toBe(true);
+  });
+  it("flags the 3rd request onwards as extra and ignores rejected ones", async () => {
+    const { modificationUsage, extraModificationIds } = await import("@/lib/rules");
+    const three = [mod("1"), mod("2"), mod("3")];
+    expect(modificationUsage(three).extra).toBe(1);
+    expect([...extraModificationIds(three)]).toEqual(["3"]);
+    const withRejected = [mod("1", "rejected"), mod("2"), mod("3")];
+    expect(modificationUsage(withRejected).used).toBe(2);
+    expect(extraModificationIds(withRejected).size).toBe(0);
+  });
+  it("recognises design files by name and type", async () => {
+    const { designFileType } = await import("@/lib/rules");
+    expect(designFileType("welcome.AI", "application/postscript")).toBe("ai");
+    expect(designFileType("welcome.ai", "")).toBe("ai");
+    expect(designFileType("minutas.pdf", "")).toBe("pdf");
+    expect(designFileType("foto.jpg", "image/jpeg")).toBe("image");
+    expect(designFileType("notas.docx", "")).toBe(null);
+  });
+});

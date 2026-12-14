@@ -14,6 +14,7 @@ const EMAILED_TYPES = [
   "design_new",
   "design_updated",
   "design_comment",
+  "design_modification",
   "seating_change",
   "seating_locked",
   "wedding_status",

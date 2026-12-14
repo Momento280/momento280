@@ -106,6 +106,13 @@ export const SUPPLIER_STATUSES: Option[] = [
   { value: "recibido", label: "Recibido" },
 ];
 
+export const MODIFICATION_STATUSES: Option[] = [
+  { value: "pending", label: "Pendiente" },
+  { value: "in_progress", label: "En curso" },
+  { value: "completed", label: "Completada" },
+  { value: "rejected", label: "Rechazada" },
+];
+
 export const COST_TYPES: Option[] = [
   { value: "proveedor", label: "Proveedor" },
   { value: "horas", label: "Horas Momento280" },

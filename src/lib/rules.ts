@@ -353,6 +353,34 @@ export function appointmentReminderDue(startAt: string, now: Date = new Date()):
   return madridDate(new Date(startAt)) === madridDate(new Date(now.getTime() + DAY_MS));
 }
 
+/** Modifications each design piece includes in its price; later ones carry an extra charge. */
+export const INCLUDED_MODIFICATIONS = 2;
+
+type ModificationLike = { id: string; status: string; created_at: string };
+/** Requests the team rejected do not use up an included modification. */
+const countedModifications = (mods: ModificationLike[]) => mods.filter((m) => m.status !== "rejected").sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+export function modificationUsage(mods: ModificationLike[]): { used: number; extra: number; nextIsExtra: boolean; label: string } {
+  const used = countedModifications(mods).length;
+  const extra = Math.max(0, used - INCLUDED_MODIFICATIONS);
+  const label = `${Math.min(used, INCLUDED_MODIFICATIONS)}/${INCLUDED_MODIFICATIONS} modificaciones usadas${extra > 0 ? ` · ${extra} ${extra === 1 ? "adicional" : "adicionales"}` : ""}`;
+  return { used, extra, nextIsExtra: used >= INCLUDED_MODIFICATIONS, label };
+}
+
+/** The requests beyond the included ones, oldest first. */
+export function extraModificationIds(mods: ModificationLike[]): Set<string> {
+  return new Set(countedModifications(mods).slice(INCLUDED_MODIFICATIONS).map((m) => m.id));
+}
+
+/** How a design file is stored and shown: images and PDFs preview, Illustrator files only download. */
+export function designFileType(name: string, mime: string): "image" | "pdf" | "ai" | null {
+  const ext = (name.split(".").pop() ?? "").toLowerCase();
+  if (ext === "pdf" || mime === "application/pdf") return "pdf";
+  if (ext === "ai") return "ai";
+  if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "webp"].includes(ext)) return "image";
+  return null;
+}
+
 /** Wedding tab a notification of a given type should open. */
 export function notificationTab(type: string): string {
   if (type.startsWith("budget")) return "presupuesto";
