@@ -19,7 +19,8 @@ import { listFolder, removeImages } from "@/lib/media";
 import { Field, Pill, SimpleSelect } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { BudgetTab } from "@/components/wedding/budget-tab";
-import { CouplePhoto, CouplePhotoEditor } from "@/components/wedding/couple-photo";
+import { CouplePhotoEditor } from "@/components/wedding/couple-photo";
+import { WeddingCover } from "@/components/wedding/wedding-cover";
 import { CostsTab } from "@/components/wedding/costs-tab";
 import { DesignsSection } from "@/components/wedding/designs-section";
 import { Moodboard } from "@/components/wedding/moodboard";
@@ -93,30 +94,30 @@ function WeddingPage() {
           <ArrowLeft className="size-4" /> {tr("Mis bodas")}
         </Link>
       )}
-      <div className="mb-6 flex items-center gap-4 sm:gap-5">
-        {isAdmin || me.role === "planner" ? (
+      {isAdmin ? (
+        <div className="mb-6 flex items-center gap-4 sm:gap-5">
           <CouplePhotoEditor wedding={wedding} />
-        ) : (
-          <CouplePhoto wedding={wedding} />
-        )}
-        <div className="min-w-0">
-          <p className="eyebrow mb-1">{labelOf(WEDDING_STATUSES, wedding.status)}</p>
-          <h1 className="text-4xl sm:text-5xl">{wedding.name}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <CalendarHeart className="size-4" /> {formatDate(wedding.wedding_date)}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Users className="size-4" /> {wedding.guests ?? "—"} {tr("invitados")}
-            </span>
-            {left >= 0 && (
-              <Pill tone="gold">
-                {tr("Faltan")} {left} {tr("días")}
-              </Pill>
-            )}
+          <div className="min-w-0">
+            <p className="eyebrow mb-1">{labelOf(WEDDING_STATUSES, wedding.status)}</p>
+            <h1 className="text-4xl sm:text-5xl">{wedding.name}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <CalendarHeart className="size-4" /> {formatDate(wedding.wedding_date)}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Users className="size-4" /> {wedding.guests ?? "—"} {tr("invitados")}
+              </span>
+              {left >= 0 && (
+                <Pill tone="gold">
+                  {tr("Faltan")} {left} {tr("días")}
+                </Pill>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <WeddingCover wedding={wedding} canEdit={me.role === "planner"} />
+      )}
 
       <Tabs
         value={active}

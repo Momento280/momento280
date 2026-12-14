@@ -44,11 +44,10 @@ export function CouplePhoto({
   );
 }
 
-/** The couple's photo with a button to upload or change it (team and the wedding's planner). */
-export function CouplePhotoEditor({ wedding }: { wedding: Wedding }) {
+/** Uploads a new couple photo for the wedding and removes the one it replaces. */
+export function useCouplePhotoUpload(wedding: Wedding) {
   const qc = useQueryClient();
-  const input = useRef<HTMLInputElement>(null);
-  const upload = useMutation({
+  return useMutation({
     mutationFn: async (file: File) => {
       const previous = wedding.couple_photo_path;
       const path = await uploadImage(`weddings/${wedding.id}/couple`, file);
@@ -68,6 +67,12 @@ export function CouplePhotoEditor({ wedding }: { wedding: Wedding }) {
     },
     onError: () => toast.error(tr("No se ha podido subir la foto.")),
   });
+}
+
+/** The couple's photo with a button to upload or change it (team and the wedding's planner). */
+export function CouplePhotoEditor({ wedding }: { wedding: Wedding }) {
+  const input = useRef<HTMLInputElement>(null);
+  const upload = useCouplePhotoUpload(wedding);
   const label = wedding.couple_photo_path
     ? tr("Cambiar foto de los novios")
     : tr("Subir foto de los novios");

@@ -796,5 +796,16 @@
   "Subtotal {0}": "Subtotal {0}",
   "Artes finales listos": "Final artwork ready",
   "Entrega de material": "Delivery of materials",
-  "Recibir listado de invitados": "Receive guest list"
+  "Recibir listado de invitados": "Receive guest list",
+  "Datos de pago": "Payment details",
+  "Titular: {0}": "Account holder: {0}",
+  "Banco: {0}": "Bank: {0}",
+  "Condiciones": "Terms and conditions",
+  "Para confirmar el pedido se requiere el abono del 75% del importe total.": "A deposit of 75% of the total amount is required to confirm the order.",
+  "El 25% restante deberá abonarse como mínimo 15 días antes de la fecha del evento.": "The remaining 25% must be paid at least 15 days before the event date.",
+  "Este presupuesto tiene una validez de 30 días desde la fecha de emisión.": "This quote is valid for 30 days from the date of issue.",
+  "Cualquier modificación sobre el diseño aprobado podrá suponer un coste adicional.": "Any changes to the approved design may incur additional costs.",
+  "En caso de cancelación con más de 60 días de antelación se retendrá el 50% de la señal; con menos de 60 días se retendrá el 100%.": "In case of cancellation more than 60 days in advance, 50% of the deposit will be retained; less than 60 days, 100% will be retained.",
+  "MOMENTO 280 S.L. se reserva el derecho a utilizar fotografías del evento con fines promocionales, salvo indicación expresa del cliente.": "MOMENTO 280 S.L. reserves the right to use event photographs for promotional purposes, unless expressly requested otherwise by the client.",
+  "El transporte y montaje no están incluidos en el presupuesto salvo que se indique expresamente.": "Transport and setup are not included in the quote unless expressly stated."
 }

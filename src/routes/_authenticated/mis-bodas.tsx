@@ -75,7 +75,7 @@ function MyWeddings() {
                   )}
                 >
                   <MediaImage
-                    path={w.moodboard.find((p) => !isPdfPath(p)) ?? null}
+                    path={w.couple_photo_path ?? w.moodboard.find((p) => !isPdfPath(p)) ?? null}
                     alt={w.name}
                     className="aspect-[16/10] w-full"
                   />

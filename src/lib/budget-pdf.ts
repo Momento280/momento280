@@ -1,6 +1,7 @@
 import { PRODUCT_CATEGORIES, labelOf } from "@/lib/labels";
 import { budgetSections, budgetTotal, formatDate, lineTotal, vatBreakdown } from "@/lib/rules";
 import { tr } from "@/lib/i18n";
+import { supabase } from "@/integrations/supabase/client";
 
 export type PdfLine = {
   name: string;
@@ -177,7 +178,90 @@ export async function downloadBudgetPdf(o: {
       .text(tr("Importes sin IVA."), right, y, { align: "right" });
   }
 
+  const last =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? after;
+  const pay = await paymentDetails();
+  const bottom = doc.internal.pageSize.getHeight() - 16;
+  let y = last + (o.withVat ? 12 : 17);
+
+  /** Writes a titled block in one piece, on a new page when it does not fit in the current one. */
+  const block = (title: string, rows: string[], size: number, numbered: boolean) => {
+    const indent = numbered ? 5 : 0;
+    const lineHeight = size * 0.3528 * 1.35;
+    doc.setFont("helvetica", "normal").setFontSize(size);
+    const wrapped = rows.map((row) => doc.splitTextToSize(row, right - left - indent) as string[]);
+    const height =
+      lineHeight * 1.6 + wrapped.reduce((sum, w) => sum + w.length * lineHeight + 0.8, 0);
+    if (y + height > bottom) {
+      doc.addPage();
+      y = 22;
+    }
+    doc
+      .setFontSize(size + 1)
+      .setTextColor(...GOLD)
+      .text(title, left, y);
+    y += lineHeight * 1.6;
+    doc.setFontSize(size).setTextColor(...GREY);
+    wrapped.forEach((lines, i) => {
+      if (numbered) doc.text(`${i + 1}.`, left, y);
+      doc.text(lines, left + indent, y, { lineHeightFactor: 1.35 });
+      y += lines.length * lineHeight + 0.8;
+    });
+    y += 7;
+  };
+
+  block(
+    tr("Datos de pago"),
+    [
+      tr("Titular: {0}", { 0: pay.holder }),
+      tr("Banco: {0}", { 0: PAYMENT_BANK }),
+      `IBAN: ${pay.iban}`,
+    ],
+    9,
+    false,
+  );
+  block(tr("Condiciones"), budgetConditions(), 8, true);
+
   saveBlob(doc.output("blob"), o.filename);
+}
+
+const PAYMENT_HOLDER = "MOMENTO 280 S.L.";
+const PAYMENT_BANK = "BBVA";
+const PAYMENT_IBAN = "ES24 0182 2372 3102 0163 4006";
+
+/** The studio's account from its settings; the built-in one when the reader may not see the settings. */
+async function paymentDetails(): Promise<{ holder: string; iban: string }> {
+  try {
+    const { data } = await supabase
+      .from("studio_settings")
+      .select("legal_name, iban")
+      .maybeSingle();
+    return {
+      holder: data?.legal_name?.trim() || PAYMENT_HOLDER,
+      iban: data?.iban?.trim() || PAYMENT_IBAN,
+    };
+  } catch {
+    return { holder: PAYMENT_HOLDER, iban: PAYMENT_IBAN };
+  }
+}
+
+/** The conditions printed at the end of every budget, in the reader's language. */
+export function budgetConditions(): string[] {
+  return [
+    tr("Para confirmar el pedido se requiere el abono del 75% del importe total."),
+    tr("El 25% restante deberá abonarse como mínimo 15 días antes de la fecha del evento."),
+    tr("Este presupuesto tiene una validez de 30 días desde la fecha de emisión."),
+    tr("Cualquier modificación sobre el diseño aprobado podrá suponer un coste adicional."),
+    tr(
+      "En caso de cancelación con más de 60 días de antelación se retendrá el 50% de la señal; con menos de 60 días se retendrá el 100%.",
+    ),
+    tr(
+      "MOMENTO 280 S.L. se reserva el derecho a utilizar fotografías del evento con fines promocionales, salvo indicación expresa del cliente.",
+    ),
+    tr(
+      "El transporte y montaje no están incluidos en el presupuesto salvo que se indique expresamente.",
+    ),
+  ];
 }
 
 /** Starts the download of a file built in the browser. */

@@ -51,7 +51,7 @@ use the editor.
 - Appointments are admin-managed (`/calendario`); the daily job emails reminders the day before (`sendAppointmentReminders`). Weddings show there as all-day events from `wedding_date` (`localDay`), not stored as appointments.
 - Budget lines are ordered by `position` (insert trigger; reordered only via the `reorder_budget_items` / `reorder_prospect_items` RPCs).
 - `budget_items.rejected` changes only via the `set_budget_item_rejected` RPC (planner or couple; a trigger refuses the team); `budgetTotal`, `budgetSections` and `marginsByGroup` skip rejected lines.
-- The budget PDF is built in the browser by `src/lib/budget-pdf.ts` from `budgetSections`.
+- The budget PDF (`src/lib/budget-pdf.ts`, from `budgetSections`) ends with payment details and `budgetConditions()`.
 - Prospects (`prospects`, `prospect_budget_items`) are admin-only (`_admin/prospeccion*`) and become weddings only via the `convert_prospect_to_wedding` RPC.
 - Leads are deleted via `deleteLeads` (`src/lib/leads.ts`, also clears `leads/<id>/` files); `leads.is_demo` flags seed data.
 - The couple photo (`weddings.couple_photo_path`, files in `weddings/<id>/couple/`) is set only via the `set_couple_photo` RPC. Why: planners cannot update weddings.
