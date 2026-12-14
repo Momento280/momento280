@@ -526,6 +526,118 @@ export type Database = {
           },
         ]
       }
+      invoice_counters: {
+        Row: {
+          last_number: number
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          last_number?: number
+          year: number
+        }
+        Update: {
+          last_number?: number
+          year?: number
+        }
+        Relationships: []
+      }
+      invoice_items: {
+        Row: {
+          category: string | null
+          description: string | null
+          id: string
+          invoice_id: string
+          name: string
+          position: number
+          quantity: number
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          description?: string | null
+          id?: string
+          invoice_id: string
+          name: string
+          position?: number
+          quantity?: number
+          unit_price?: number
+        }
+        Update: {
+          category?: string | null
+          description?: string | null
+          id?: string
+          invoice_id?: string
+          name?: string
+          position?: number
+          quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          budget_id: string
+          client_address: string
+          client_name: string
+          client_nif: string
+          created_at: string
+          due_at: string | null
+          id: string
+          invoice_number: string | null
+          issued_at: string
+          iva_included: boolean
+          notes: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          budget_id: string
+          client_address?: string
+          client_name: string
+          client_nif?: string
+          created_at?: string
+          due_at?: string | null
+          id?: string
+          invoice_number?: string | null
+          issued_at?: string
+          iva_included?: boolean
+          notes?: string | null
+          status?: string
+        }
+        Update: {
+          budget_id?: string
+          client_address?: string
+          client_name?: string
+          client_nif?: string
+          created_at?: string
+          due_at?: string | null
+          id?: string
+          invoice_number?: string | null
+          issued_at?: string
+          iva_included?: boolean
+          notes?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_budget_id_fkey"
+            columns: ["budget_id"]
+            isOneToOne: false
+            referencedRelation: "budgets"
+            referencedColumns: ["wedding_id"]
+          },
+        ]
+      }
       lead_activities: {
         Row: {
           author_id: string | null
@@ -1065,6 +1177,91 @@ export type Database = {
           },
         ]
       }
+      studio_settings: {
+        Row: {
+          address: string | null
+          email: string | null
+          iban: string | null
+          id: boolean
+          legal_name: string
+          nif: string | null
+          phone: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          email?: string | null
+          iban?: string | null
+          id?: boolean
+          legal_name?: string
+          nif?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          email?: string | null
+          iban?: string | null
+          id?: boolean
+          legal_name?: string
+          nif?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      supplier_prices: {
+        Row: {
+          category: string
+          created_at: string
+          description: string | null
+          id: string
+          notes: string | null
+          product_name: string
+          supplier_id: string
+          unit_label: string
+          unit_price: number
+          updated_at: string
+          valid_from: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          notes?: string | null
+          product_name: string
+          supplier_id: string
+          unit_label?: string
+          unit_price?: number
+          updated_at?: string
+          valid_from?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          notes?: string | null
+          product_name?: string
+          supplier_id?: string
+          unit_label?: string
+          unit_price?: number
+          updated_at?: string
+          valid_from?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_prices_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppliers: {
         Row: {
           created_at: string
@@ -1111,6 +1308,39 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      wedding_billing: {
+        Row: {
+          client_address: string
+          client_name: string
+          client_nif: string
+          updated_at: string
+          wedding_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_address?: string
+          client_name?: string
+          client_nif?: string
+          updated_at?: string
+          wedding_id: string
+        }
+        Update: {
+          client_address?: string
+          client_name?: string
+          client_nif?: string
+          updated_at?: string
+          wedding_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wedding_billing_wedding_id_fkey"
+            columns: ["wedding_id"]
+            isOneToOne: true
+            referencedRelation: "weddings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wedding_clients: {
         Row: {
@@ -1321,6 +1551,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_invoice: {
+        Args: {
+          _client_address: string
+          _client_name: string
+          _client_nif: string
+          _due_at: string
+          _issued_at: string
+          _iva_included: boolean
+          _notes: string
+          _wedding_id: string
+        }
+        Returns: string
+      }
       delete_all_guests: {
         Args: { _remove_tables?: boolean; _wedding_id: string }
         Returns: number
@@ -1355,6 +1598,7 @@ export type Database = {
         Args: { _prospect_id: string; _replace: boolean; _rows: Json }
         Returns: number
       }
+      invoice_visible: { Args: { _invoice_id: string }; Returns: boolean }
       is_wedding_staff: { Args: { _wedding_id: string }; Returns: boolean }
       log_seating: {
         Args: { _desc: string; _wedding: string }

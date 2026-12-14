@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { CalendarDays, BookOpen, Heart, Inbox, LogOut, Mail, Menu, Target, TrendingUp, Truck, Users } from "lucide-react";
+import { CalendarDays, BookOpen, Tags, Heart, Inbox, LogOut, Mail, Menu, Target, TrendingUp, Truck, Users } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Me } from "@/lib/queries";
@@ -38,6 +38,9 @@ function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
       <Link to="/proveedores" {...props}>
         <Truck className="size-4" /> Proveedores
+      </Link>
+      <Link to="/precios-proveedores" {...props}>
+        <Tags className="size-4" /> Precios proveedores
       </Link>
       <Link to="/usuarios" {...props}>
         <Users className="size-4" /> Usuarios

@@ -165,3 +165,10 @@ export const ROLE_LABELS: Record<string, string> = {
 export function labelOf(options: Option[], value: string | null | undefined): string {
   return options.find((o) => o.value === value)?.label ?? value ?? "";
 }
+
+export const INVOICE_STATUSES: Option[] = [
+  { value: "borrador", label: "Borrador" },
+  { value: "emitida", label: "Emitida" },
+  { value: "pagada", label: "Pagada" },
+  { value: "vencida", label: "Vencida" },
+];

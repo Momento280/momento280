@@ -10,6 +10,7 @@ import { budgetPdfName, downloadBudgetPdf } from "@/lib/budget-pdf";
 import { budgetTotal, daysSince, formatEUR, formatShortDate, prospectNeedsFollowup } from "@/lib/rules";
 import { BudgetLines, type BudgetLinePatch } from "@/components/budget-lines";
 import { EmptyState, Field, Pill, SimpleSelect } from "@/components/bits";
+import { AddLineControls, type NewLine, type NewLineCost } from "@/components/add-line-controls";
 import { ImportBudgetDialog } from "@/components/wedding/budget-import";
 import { CostsPanel } from "@/components/wedding/costs-tab";
 import { prospectTone } from "@/components/prospect-bits";
@@ -101,9 +102,13 @@ function ProspectView({ prospect, items, costs }: { prospect: Prospect; items: I
     );
 
   const addItem = useMutation({
-    mutationFn: async (row: { name: string; description: string | null; unit_price: number; category: string | null }) => {
-      const { error } = await supabase.from("prospect_budget_items").insert({ ...row, prospect_id: prospect.id, quantity: 1 });
+    mutationFn: async ({ line, cost }: { line: Omit<NewLine, "product_id">; cost: NewLineCost | null }) => {
+      const { data: row, error } = await supabase.from("prospect_budget_items").insert({ ...line, prospect_id: prospect.id, quantity: 1 }).select("id").single();
       if (error) throw new Error(error.message);
+      if (cost) {
+        const res = await supabase.from("prospect_item_costs").insert({ ...cost, prospect_item_id: row.id, cost_type: "proveedor", quantity: 1 });
+        if (res.error) throw new Error(res.error.message);
+      }
     },
     onSuccess: refresh,
     onError: fail,
@@ -245,18 +250,8 @@ function ProspectView({ prospect, items, costs }: { prospect: Prospect; items: I
             <BudgetLines items={items} editable onUpdate={(id, patch) => updateItem.mutate({ id, patch })} onRemove={(id) => removeItem.mutate(id)} onReorder={(ids) => reorder.mutate(ids)} />
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <SimpleSelect
-              label="Añadir del catálogo"
-              className="w-64"
-              value=""
-              placeholder="Añadir del catálogo…"
-              onChange={(id) => {
-                const p = products.find((x) => x.id === id);
-                if (p) addItem.mutate({ name: p.name, description: p.description, unit_price: p.base_price, category: p.category });
-              }}
-              options={products.map((p) => ({ value: p.id, label: `${p.name} · ${formatEUR(p.base_price)}` }))}
-            />
-            <Button variant="outline" onClick={() => addItem.mutate({ name: "Nuevo concepto", description: null, unit_price: 0, category: null })}>
+            <AddLineControls products={products} onAdd={({ product_id: _p, ...line }, cost) => addItem.mutate({ line, cost })} />
+            <Button variant="outline" onClick={() => addItem.mutate({ line: { name: "Nuevo concepto", description: null, unit_price: 0, category: null }, cost: null })}>
               <Plus /> Línea libre
             </Button>
           </div>

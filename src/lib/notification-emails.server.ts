@@ -11,6 +11,7 @@ export const APP_URL = "https://momento-wedding-compass.lovable.app";
 const EMAILED_TYPES = [
   "budget_sent",
   "budget_updated",
+  "invoice_issued",
   "design_new",
   "design_updated",
   "design_comment",

@@ -20,6 +20,7 @@ import { Route as AuthenticatedMisBodasRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedAdminCalendarioRouteImport } from './routes/_authenticated/_admin/calendario'
 import { Route as AuthenticatedAdminCatalogoRouteImport } from './routes/_authenticated/_admin/catalogo'
 import { Route as AuthenticatedAdminPlantillasRouteImport } from './routes/_authenticated/_admin/plantillas'
+import { Route as AuthenticatedAdminPreciosProveedoresRouteImport } from './routes/_authenticated/_admin/precios-proveedores'
 import { Route as AuthenticatedAdminProveedoresRouteImport } from './routes/_authenticated/_admin/proveedores'
 import { Route as AuthenticatedAdminRentabilidadRouteImport } from './routes/_authenticated/_admin/rentabilidad'
 import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/_admin/usuarios'
@@ -86,6 +87,12 @@ const AuthenticatedAdminPlantillasRoute =
   AuthenticatedAdminPlantillasRouteImport.update({
     id: '/plantillas',
     path: '/plantillas',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminPreciosProveedoresRoute =
+  AuthenticatedAdminPreciosProveedoresRouteImport.update({
+    id: '/precios-proveedores',
+    path: '/precios-proveedores',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminProveedoresRoute =
@@ -165,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
+  '/precios-proveedores': typeof AuthenticatedAdminPreciosProveedoresRoute
   '/proveedores': typeof AuthenticatedAdminProveedoresRoute
   '/rentabilidad': typeof AuthenticatedAdminRentabilidadRoute
   '/usuarios': typeof AuthenticatedAdminUsuariosRoute
@@ -187,6 +195,7 @@ export interface FileRoutesByTo {
   '/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
+  '/precios-proveedores': typeof AuthenticatedAdminPreciosProveedoresRoute
   '/proveedores': typeof AuthenticatedAdminProveedoresRoute
   '/rentabilidad': typeof AuthenticatedAdminRentabilidadRoute
   '/usuarios': typeof AuthenticatedAdminUsuariosRoute
@@ -212,6 +221,7 @@ export interface FileRoutesById {
   '/_authenticated/_admin/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/_authenticated/_admin/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/_authenticated/_admin/plantillas': typeof AuthenticatedAdminPlantillasRoute
+  '/_authenticated/_admin/precios-proveedores': typeof AuthenticatedAdminPreciosProveedoresRoute
   '/_authenticated/_admin/proveedores': typeof AuthenticatedAdminProveedoresRoute
   '/_authenticated/_admin/rentabilidad': typeof AuthenticatedAdminRentabilidadRoute
   '/_authenticated/_admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/calendario'
     | '/catalogo'
     | '/plantillas'
+    | '/precios-proveedores'
     | '/proveedores'
     | '/rentabilidad'
     | '/usuarios'
@@ -258,6 +269,7 @@ export interface FileRouteTypes {
     | '/calendario'
     | '/catalogo'
     | '/plantillas'
+    | '/precios-proveedores'
     | '/proveedores'
     | '/rentabilidad'
     | '/usuarios'
@@ -282,6 +294,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_admin/calendario'
     | '/_authenticated/_admin/catalogo'
     | '/_authenticated/_admin/plantillas'
+    | '/_authenticated/_admin/precios-proveedores'
     | '/_authenticated/_admin/proveedores'
     | '/_authenticated/_admin/rentabilidad'
     | '/_authenticated/_admin/usuarios'
@@ -383,6 +396,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPlantillasRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/_admin/precios-proveedores': {
+      id: '/_authenticated/_admin/precios-proveedores'
+      path: '/precios-proveedores'
+      fullPath: '/precios-proveedores'
+      preLoaderRoute: typeof AuthenticatedAdminPreciosProveedoresRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/_admin/proveedores': {
       id: '/_authenticated/_admin/proveedores'
       path: '/proveedores'
@@ -467,6 +487,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminCalendarioRoute: typeof AuthenticatedAdminCalendarioRoute
   AuthenticatedAdminCatalogoRoute: typeof AuthenticatedAdminCatalogoRoute
   AuthenticatedAdminPlantillasRoute: typeof AuthenticatedAdminPlantillasRoute
+  AuthenticatedAdminPreciosProveedoresRoute: typeof AuthenticatedAdminPreciosProveedoresRoute
   AuthenticatedAdminProveedoresRoute: typeof AuthenticatedAdminProveedoresRoute
   AuthenticatedAdminRentabilidadRoute: typeof AuthenticatedAdminRentabilidadRoute
   AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
@@ -482,6 +503,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminCalendarioRoute: AuthenticatedAdminCalendarioRoute,
     AuthenticatedAdminCatalogoRoute: AuthenticatedAdminCatalogoRoute,
     AuthenticatedAdminPlantillasRoute: AuthenticatedAdminPlantillasRoute,
+    AuthenticatedAdminPreciosProveedoresRoute:
+      AuthenticatedAdminPreciosProveedoresRoute,
     AuthenticatedAdminProveedoresRoute: AuthenticatedAdminProveedoresRoute,
     AuthenticatedAdminRentabilidadRoute: AuthenticatedAdminRentabilidadRoute,
     AuthenticatedAdminUsuariosRoute: AuthenticatedAdminUsuariosRoute,

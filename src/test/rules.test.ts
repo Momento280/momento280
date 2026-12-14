@@ -455,3 +455,49 @@ describe("design modifications", () => {
     expect(designFileType("notas.docx", "")).toBe(null);
   });
 });
+
+describe("invoices", () => {
+  it("can be generated only from an accepted or paid budget", async () => {
+    const { canInvoice } = await import("@/lib/rules");
+    expect(canInvoice("aceptado")).toBe(true);
+    expect(canInvoice("pagado_75")).toBe(true);
+    expect(canInvoice("pagado_100")).toBe(true);
+    expect(canInvoice("enviado")).toBe(false);
+    expect(canInvoice("borrador")).toBe(false);
+    expect(canInvoice(null)).toBe(false);
+  });
+  it("shows an issued invoice past its due date as overdue, never a paid one", async () => {
+    const { invoiceStatus } = await import("@/lib/rules");
+    expect(invoiceStatus("emitida", "2026-12-01", "2026-12-14")).toBe("vencida");
+    expect(invoiceStatus("emitida", "2026-12-14", "2026-12-14")).toBe("emitida");
+    expect(invoiceStatus("pagada", "2026-12-01", "2026-12-14")).toBe("pagada");
+    expect(invoiceStatus("borrador", "2026-12-01", "2026-12-14")).toBe("borrador");
+  });
+  it("adds days across months and years", async () => {
+    const { addDays } = await import("@/lib/rules");
+    expect(addDays("2026-12-14", 30)).toBe("2027-01-13");
+  });
+});
+
+describe("supplier prices", () => {
+  const price = (id: string, supplier: string, name: string, unit: number, from: string | null) => ({ id, supplier_id: supplier, product_name: name, unit_price: unit, valid_from: from });
+  it("matches the product name ignoring case and accents, latest price in force per supplier, cheapest first", async () => {
+    const { currentSupplierPrices } = await import("@/lib/rules");
+    const prices = [
+      price("a", "s1", "Mesero metacrilato", 5, "2026-01-01"),
+      price("b", "s1", "mesero  METACRILATO", 6, "2026-06-01"),
+      price("c", "s1", "Mesero metacrilato", 9, "2027-01-01"),
+      price("d", "s2", "Mesero metacrilató", 4, null),
+      price("e", "s2", "Minuta", 1, null),
+    ];
+    expect(currentSupplierPrices("Mesero Metacrilato", prices, "2026-12-14").map((p) => p.id)).toEqual(["d", "b"]);
+    expect(currentSupplierPrices("Welcome", prices, "2026-12-14")).toEqual([]);
+  });
+  it("suggests a sale price with a margin above 30 %", async () => {
+    const { suggestedSalePrice, marginPct, marginTone } = await import("@/lib/rules");
+    expect(suggestedSalePrice(7)).toBe(10.01);
+    expect(suggestedSalePrice(12.5)).toBe(17.86);
+    for (const cost of [7, 12.5, 0.33, 100]) expect(marginTone(marginPct(suggestedSalePrice(cost), cost))).toBe("green");
+    expect(suggestedSalePrice(0)).toBe(0);
+  });
+});

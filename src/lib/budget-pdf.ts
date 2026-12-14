@@ -4,14 +4,14 @@ import { budgetSections, budgetTotal, formatDate, lineTotal, vatBreakdown } from
 export type PdfLine = { name: string; description: string | null; quantity: number; unit_price: number; category: string | null; rejected?: boolean | null };
 
 // The PDF's built-in fonts lack the narrow spaces Intl uses, so amounts are written by hand.
-function money(n: number): string {
+export function money(n: number): string {
   const [int = "0", dec = "00"] = Math.abs(n).toFixed(2).split(".");
   return `${n < 0 ? "-" : ""}${int.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${dec} €`;
 }
 
-const GOLD: [number, number, number] = [201, 169, 110];
-const INK: [number, number, number] = [34, 34, 34];
-const GREY: [number, number, number] = [150, 150, 150];
+export const GOLD: [number, number, number] = [201, 169, 110];
+export const INK: [number, number, number] = [34, 34, 34];
+export const GREY: [number, number, number] = [150, 150, 150];
 
 /** Builds the budget as a PDF from its lines and starts the download. Browser only. */
 export async function downloadBudgetPdf(o: { title: string; date: string | null; items: PdfLine[]; withVat: boolean; filename: string }): Promise<void> {
@@ -84,14 +84,23 @@ export async function downloadBudgetPdf(o: { title: string; date: string | null;
     doc.setFontSize(8.5).setTextColor(...GREY).text("Importes sin IVA.", right, y, { align: "right" });
   }
 
-  const url = URL.createObjectURL(doc.output("blob"));
+  saveBlob(doc.output("blob"), o.filename);
+}
+
+/** Starts the download of a file built in the browser. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = o.filename;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export function pdfSlug(title: string): string {
+  return title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 }
 
 export function budgetPdfName(title: string): string {

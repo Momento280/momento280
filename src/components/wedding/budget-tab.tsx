@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { BudgetLines } from "@/components/budget-lines";
 import { Switch } from "@/components/ui/switch";
 import { ImportBudgetDialog } from "@/components/wedding/budget-import";
+import { InvoicesSection } from "@/components/wedding/invoices-section";
+import { AddLineControls, type NewLine, type NewLineCost } from "@/components/add-line-controls";
 
 type Item = Tables<"budget_items">;
 
@@ -51,11 +53,18 @@ export function BudgetTab({
   });
 
   const addItem = useMutation({
-    mutationFn: async (row: { name: string; description: string | null; unit_price: number; product_id: string | null; category: string | null }) => {
-      const { error } = await supabase.from("budget_items").insert({ ...row, wedding_id: weddingId, quantity: 1 });
+    mutationFn: async ({ line, cost }: { line: NewLine; cost: NewLineCost | null }) => {
+      const { data: row, error } = await supabase.from("budget_items").insert({ ...line, wedding_id: weddingId, quantity: 1 }).select("id").single();
       if (error) throw new Error(error.message);
+      if (cost) {
+        const res = await supabase.from("budget_item_costs").insert({ ...cost, budget_item_id: row.id, cost_type: "proveedor", quantity: 1 });
+        if (res.error) throw new Error(res.error.message);
+      }
     },
-    onSuccess: refresh,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["weddings", weddingId, "costs"] });
+      return refresh();
+    },
     onError: fail,
   });
   const updateItem = useMutation({
@@ -185,18 +194,8 @@ export function BudgetTab({
 
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
-          <SimpleSelect
-            label="Añadir del catálogo"
-            className="w-64"
-            value=""
-            placeholder="Añadir del catálogo…"
-            onChange={(id) => {
-              const p = products.find((x) => x.id === id);
-              if (p) addItem.mutate({ name: p.name, description: p.description, unit_price: p.base_price, product_id: p.id, category: p.category });
-            }}
-            options={products.map((p) => ({ value: p.id, label: `${p.name} · ${formatEUR(p.base_price)}` }))}
-          />
-          <Button variant="outline" onClick={() => addItem.mutate({ name: "Nuevo concepto", description: null, unit_price: 0, product_id: null, category: null })}>
+          <AddLineControls products={products} onAdd={(line, cost) => addItem.mutate({ line, cost })} />
+          <Button variant="outline" onClick={() => addItem.mutate({ line: { name: "Nuevo concepto", description: null, unit_price: 0, product_id: null, category: null }, cost: null })}>
             <Plus /> Línea libre
           </Button>
           <Button variant="outline" onClick={() => setImporting(true)}>
@@ -216,6 +215,7 @@ export function BudgetTab({
           )}
         </div>
       )}
+      <InvoicesSection weddingId={weddingId} weddingName={wedding.name} isAdmin={canEdit} budgetStatus={budget?.status ?? null} budgetIva={saved} />
       {canEdit && (
         <ImportBudgetDialog
           target={{ weddingId, previousFile: budget?.source_file_path ?? null }}

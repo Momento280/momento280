@@ -258,3 +258,31 @@ export const prospectQuery = (id: string) =>
       return { prospect: p, items: must(items), costs: must(costs) };
     },
   });
+
+/** Invoices of a wedding (its budget), newest first, with their lines. Planner and couple only get issued ones. */
+export const invoicesQuery = (weddingId: string) =>
+  queryOptions({
+    queryKey: ["weddings", weddingId, "invoices"],
+    queryFn: async () => {
+      const invoices = must(await supabase.from("invoices").select("*, items:invoice_items(*)").eq("budget_id", weddingId).order("created_at", { ascending: false }));
+      return invoices.map((i) => ({ ...i, items: [...i.items].sort((a, b) => a.position - b.position) }));
+    },
+  });
+
+export const weddingBillingQuery = (weddingId: string) =>
+  queryOptions({
+    queryKey: ["weddings", weddingId, "billing"],
+    queryFn: async () => maybe<Tables<"wedding_billing">>(await supabase.from("wedding_billing").select("*").eq("wedding_id", weddingId).maybeSingle()),
+  });
+
+/** Momento280's own billing details, printed on every invoice. */
+export const studioSettingsQuery = queryOptions({
+  queryKey: ["studio-settings"],
+  queryFn: async () => maybe<Tables<"studio_settings">>(await supabase.from("studio_settings").select("*").maybeSingle()),
+});
+
+/** Reference prices per supplier and product, with the supplier's name. Team only. */
+export const supplierPricesQuery = queryOptions({
+  queryKey: ["supplier-prices"],
+  queryFn: async () => must(await supabase.from("supplier_prices").select("*, supplier:suppliers(name)").order("product_name").order("valid_from", { ascending: false })),
+});

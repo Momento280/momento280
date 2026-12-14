@@ -71,6 +71,20 @@
       "when": 1797253681812,
       "tag": "0009_design_modifications_ai_prospect_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797255398988,
+      "tag": "0010_invoices_and_supplier_prices",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797255461164,
+      "tag": "0011_invoice_number_without_dash",
+      "breakpoints": true
     }
   ]
 }

@@ -383,7 +383,7 @@ export function designFileType(name: string, mime: string): "image" | "pdf" | "a
 
 /** Wedding tab a notification of a given type should open. */
 export function notificationTab(type: string): string {
-  if (type.startsWith("budget")) return "presupuesto";
+  if (type.startsWith("budget") || type.startsWith("invoice")) return "presupuesto";
   if (type.startsWith("design")) return "disenos";
   if (type.startsWith("seating") || type === "guests_imported") return "seating";
   if (type === "deadline") return "timeline";
@@ -779,4 +779,66 @@ export function coupleInitials(weddingName: string): string {
     .map((p) => Array.from(p)[0] ?? "")
     .join("")
     .toLocaleUpperCase("es");
+}
+
+/* ---------- Invoices ---------- */
+
+/** Budget statuses from which an invoice can be generated: accepted, or already (partly) paid. */
+export const INVOICEABLE_BUDGET_STATUSES = ["aceptado", "pagado_75", "pagado_100"];
+
+export function canInvoice(budgetStatus: string | null | undefined): boolean {
+  return !!budgetStatus && INVOICEABLE_BUDGET_STATUSES.includes(budgetStatus);
+}
+
+/** Days given to pay an invoice when the team does not pick a due date. */
+export const INVOICE_DUE_DAYS = 30;
+
+/** A day (YYYY-MM-DD) plus some days, still as YYYY-MM-DD. */
+export function addDays(day: string, days: number): string {
+  const d = localDay(day);
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** An issued invoice whose due date has passed shows as overdue ("vencida") until it is marked paid. */
+export function invoiceStatus(status: string, dueAt: string | null, today: string): string {
+  if (status === "emitida" && dueAt && dueAt < today) return "vencida";
+  return status;
+}
+
+/* ---------- Supplier prices ---------- */
+
+/** Minimum margin (%) of the sale price suggested from a supplier price. */
+export const MIN_SUGGESTED_MARGIN = 30;
+
+/** Product names compared ignoring case, accents and extra spaces. */
+export function sameProductName(a: string, b: string): boolean {
+  const norm = (s: string) => plain(s).replace(/\s+/g, " ").trim();
+  return norm(a) !== "" && norm(a) === norm(b);
+}
+
+type PriceLike = { id: string; supplier_id: string; product_name: string; unit_price: number; valid_from: string | null };
+
+/**
+ * Supplier prices that apply today to a product name: for each supplier the latest one already in force
+ * (no start date counts as always in force), cheapest first.
+ */
+export function currentSupplierPrices<T extends PriceLike>(name: string, prices: T[], today: string): T[] {
+  const bySupplier = new Map<string, T>();
+  for (const p of prices) {
+    if (!sameProductName(p.product_name, name)) continue;
+    if (p.valid_from && p.valid_from > today) continue;
+    const held = bySupplier.get(p.supplier_id);
+    if (!held || (p.valid_from ?? "") > (held.valid_from ?? "")) bySupplier.set(p.supplier_id, p);
+  }
+  return [...bySupplier.values()].sort((a, b) => a.unit_price - b.unit_price);
+}
+
+/** Lowest sale price, in whole cents, whose margin over the cost is above MIN_SUGGESTED_MARGIN (so it shows green). */
+export function suggestedSalePrice(cost: number): number {
+  if (cost <= 0) return 0;
+  let cents = Math.ceil((cost * 100) / (1 - MIN_SUGGESTED_MARGIN / 100) - 1e-9);
+  while (marginPct(cents / 100, cost) <= MIN_SUGGESTED_MARGIN) cents += 1;
+  return cents / 100;
 }
