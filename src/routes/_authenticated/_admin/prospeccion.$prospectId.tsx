@@ -1,13 +1,28 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowLeft, Copy, Download, ExternalLink, Eye, EyeOff, FileUp, Heart, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileUp,
+  Heart,
+  Mail,
+  Plus,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { productsQuery, prospectQuery, usersQuery, type Prospect } from "@/lib/queries";
 import { PROSPECT_SOURCES, PROSPECT_STATUSES, labelOf } from "@/lib/labels";
 import { budgetPdfName, downloadBudgetPdf } from "@/lib/budget-pdf";
+import { sendProspectBudget } from "@/lib/prospect-budget-email.functions";
 import {
   budgetTotal,
   dateLocale,
@@ -15,6 +30,7 @@ import {
   formatDate,
   formatEUR,
   formatShortDate,
+  isEmail,
   prospectNeedsFollowup,
   publicBudgetUrl,
 } from "@/lib/rules";
@@ -106,7 +122,6 @@ function ProspectView({
   const [importing, setImporting] = useState(false);
   const [form, setForm] = useState({
     name: prospect.contact_name,
-    email: prospect.contact_email ?? "",
     phone: prospect.contact_phone ?? "",
     date: prospect.wedding_date ?? "",
     venue: prospect.venue ?? "",
@@ -117,7 +132,6 @@ function ProspectView({
   });
   const dirty =
     form.name !== prospect.contact_name ||
-    form.email !== (prospect.contact_email ?? "") ||
     form.phone !== (prospect.contact_phone ?? "") ||
     form.date !== (prospect.wedding_date ?? "") ||
     form.venue !== (prospect.venue ?? "") ||
@@ -134,11 +148,66 @@ function ProspectView({
     onSuccess: refresh,
     onError: fail,
   });
+  const [email, setEmail] = useState(prospect.contact_email ?? "");
+  const [confirmingSend, setConfirmingSend] = useState(false);
+  /** Saves the client's email when it has changed. False when it is not a usable address. */
+  const saveEmail = async (): Promise<boolean> => {
+    const next = email.trim();
+    if (next === (prospect.contact_email ?? "")) return true;
+    if (next && !isEmail(next)) {
+      toast.error(tr("Ese email no parece correcto."));
+      return false;
+    }
+    const { error } = await supabase
+      .from("prospects")
+      .update({ contact_email: next || null })
+      .eq("id", prospect.id);
+    if (error) {
+      fail();
+      return false;
+    }
+    toast.success(tr("Email guardado."));
+    void refresh();
+    return true;
+  };
+  const sendBudget = useServerFn(sendProspectBudget);
+  const send = useMutation({
+    mutationFn: async () => {
+      if (!(await saveEmail())) return null;
+      return sendBudget({ data: { prospectId: prospect.id } });
+    },
+    onSuccess: (res) => {
+      if (!res) return;
+      if (res.ok) {
+        if (res.pdf) toast.success(tr("Presupuesto enviado a {0}", { 0: res.email }));
+        else
+          toast.warning(
+            tr("Presupuesto enviado a {0}, pero sin el PDF adjunto: no se ha podido generar.", {
+              0: res.email,
+            }),
+          );
+      } else if (res.error === "sin_email")
+        toast.warning(tr("Añade un email para poder enviar el presupuesto"));
+      else if (res.error === "sin_lineas")
+        toast.warning(tr("Añade alguna línea al presupuesto antes de enviarlo."));
+      else if (res.error === "bloqueado")
+        toast.error(tr("Esa dirección no admite nuestros emails (se dio de baja o los rechazó)."));
+      else toast.error(tr("No se ha podido enviar el email. Inténtalo de nuevo."));
+      void refresh();
+    },
+    onError: () => toast.error(tr("No se ha podido enviar el email. Inténtalo de nuevo.")),
+  });
+  const askToSend = () => {
+    if (!isEmail(email)) {
+      toast.warning(tr("Añade un email para poder enviar el presupuesto"));
+      return;
+    }
+    setConfirmingSend(true);
+  };
   const saveDetails = () =>
     update.mutate(
       {
         contact_name: form.name.trim(),
-        contact_email: form.email.trim() || null,
         contact_phone: form.phone.trim() || null,
         wedding_date: form.date || null,
         venue: form.venue.trim() || null,
@@ -249,6 +318,21 @@ function ProspectView({
               <Pill tone="red">{tr("Toca hacer seguimiento")}</Pill>
             )}
           </div>
+          <div className="relative mt-3 w-full max-w-sm">
+            <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              aria-label={tr("Email del cliente")}
+              type="email"
+              className="pl-9"
+              placeholder={tr("Email del cliente")}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => void saveEmail()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+            />
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SimpleSelect
@@ -279,19 +363,11 @@ function ProspectView({
         >
           <h2 className="text-2xl">{tr("Contacto y notas")}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label={tr("Nombre")} className="sm:col-span-2">
+            <Field label={tr("Nombre")} className="sm:col-span-2 lg:col-span-3">
               <Input
                 aria-label={tr("Nombre del contacto")}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </Field>
-            <Field label={tr("Email")}>
-              <Input
-                aria-label={tr("Email")}
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </Field>
             <Field label={tr("Teléfono")}>
@@ -390,6 +466,21 @@ function ProspectView({
               >
                 <Download /> {tr("Descargar PDF")}
               </Button>
+              <div className="grid justify-items-start gap-1">
+                <Button disabled={items.length === 0 || send.isPending} onClick={askToSend}>
+                  <Send />{" "}
+                  {send.isPending
+                    ? tr("Enviando…")
+                    : prospect.sent_at
+                      ? tr("Reenviar presupuesto")
+                      : tr("Enviar presupuesto por email")}
+                </Button>
+                {prospect.sent_at && (
+                  <span className="text-xs text-muted-foreground" data-testid="sent-at">
+                    {tr("Enviado el {0}", { 0: formatDate(prospect.sent_at.slice(0, 10)) })}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <PublicLink prospect={prospect} />
@@ -461,6 +552,21 @@ function ProspectView({
           onClose={() => setConverting(false)}
         />
       )}
+
+      <AlertDialog open={confirmingSend} onOpenChange={setConfirmingSend}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Enviar presupuesto por email")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("Se enviará el presupuesto a {0}. ¿Enviar?", { 0: email.trim() })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Cancelar")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => send.mutate()}>{tr("Enviar")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>

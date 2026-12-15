@@ -1334,3 +1334,16 @@ export function readPriceCsv(
   });
   return { rows, errors };
 }
+
+/** Whether a typed address can receive the budget email. */
+export function isEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+}
+
+/**
+ * Status of a prospect once its budget has been emailed: «Presupuesto enviado», except that an
+ * accepted prospect stays accepted when the budget is sent again.
+ */
+export function prospectStatusAfterSend(status: string): string {
+  return status === "aceptado" ? "aceptado" : "presupuesto_enviado";
+}

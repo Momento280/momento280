@@ -582,3 +582,21 @@ describe("supplier price CSV", () => {
     expect(rows).toHaveLength(2);
   });
 });
+
+describe("sending a prospect's budget by email", () => {
+  it("moves the prospect to «Presupuesto enviado» but keeps an accepted one accepted", async () => {
+    const { prospectStatusAfterSend } = await import("@/lib/rules");
+    expect(prospectStatusAfterSend("nuevo")).toBe("presupuesto_enviado");
+    expect(prospectStatusAfterSend("seguimiento")).toBe("presupuesto_enviado");
+    expect(prospectStatusAfterSend("rechazado")).toBe("presupuesto_enviado");
+    expect(prospectStatusAfterSend("aceptado")).toBe("aceptado");
+  });
+
+  it("needs a complete email address", async () => {
+    const { isEmail } = await import("@/lib/rules");
+    expect(isEmail(" laura@example.com ")).toBe(true);
+    expect(isEmail("")).toBe(false);
+    expect(isEmail("laura@example")).toBe(false);
+    expect(isEmail("laura example.com")).toBe(false);
+  });
+});

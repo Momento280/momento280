@@ -1063,6 +1063,7 @@ export type Database = {
           id: string
           notes: string
           public_token: string
+          sent_at: string | null
           source: string
           status: string
           status_changed_at: string
@@ -1083,6 +1084,7 @@ export type Database = {
           id?: string
           notes?: string
           public_token?: string
+          sent_at?: string | null
           source?: string
           status?: string
           status_changed_at?: string
@@ -1102,6 +1104,7 @@ export type Database = {
           id?: string
           notes?: string
           public_token?: string
+          sent_at?: string | null
           source?: string
           status?: string
           status_changed_at?: string

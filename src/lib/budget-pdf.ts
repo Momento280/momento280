@@ -22,18 +22,41 @@ export const GOLD: [number, number, number] = [201, 169, 110];
 export const INK: [number, number, number] = [34, 34, 34];
 export const GREY: [number, number, number] = [150, 150, 150];
 
-/** Builds the budget as a PDF from its lines and starts the download. Browser only. */
-export async function downloadBudgetPdf(o: {
+export type BudgetPdfInput = {
   title: string;
   date: string | null;
   items: PdfLine[];
   withVat: boolean;
-  filename: string;
-}): Promise<void> {
+};
+
+export type PaymentDetails = { holder: string; iban: string };
+
+/** The PDF libraries, loaded by the caller: the browser and the server load different builds. */
+export type PdfLibs = {
+  jsPDF: typeof import("jspdf").jsPDF;
+  autoTable: typeof import("jspdf-autotable").default;
+};
+
+/** Builds the budget as a PDF from its lines and starts the download. Browser only. */
+export async function downloadBudgetPdf(o: BudgetPdfInput & { filename: string }): Promise<void> {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
   ]);
+  const doc = buildBudgetPdf({ jsPDF, autoTable }, o, await paymentDetails());
+  saveBlob(doc.output("blob"), o.filename);
+}
+
+/** Draws the budget: lines by section, totals, payment details and conditions. Browser and server. */
+export function buildBudgetPdf(
+  { jsPDF, autoTable }: PdfLibs,
+  o: BudgetPdfInput,
+  payment?: Partial<PaymentDetails>,
+): import("jspdf").jsPDF {
+  const pay = {
+    holder: payment?.holder?.trim() || PAYMENT_HOLDER,
+    iban: payment?.iban?.trim() || PAYMENT_IBAN,
+  };
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const left = 16;
   const right = doc.internal.pageSize.getWidth() - 16;
@@ -180,7 +203,6 @@ export async function downloadBudgetPdf(o: {
 
   const last =
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? after;
-  const pay = await paymentDetails();
   const bottom = doc.internal.pageSize.getHeight() - 16;
   let y = last + (o.withVat ? 12 : 17);
 
@@ -222,7 +244,7 @@ export async function downloadBudgetPdf(o: {
   );
   block(tr("Condiciones"), budgetConditions(), 8, true);
 
-  saveBlob(doc.output("blob"), o.filename);
+  return doc;
 }
 
 const PAYMENT_HOLDER = "MOMENTO 280 S.L.";
@@ -230,18 +252,15 @@ const PAYMENT_BANK = "BBVA";
 const PAYMENT_IBAN = "ES24 0182 2372 3102 0163 4006";
 
 /** The studio's account from its settings; the built-in one when the reader may not see the settings. */
-async function paymentDetails(): Promise<{ holder: string; iban: string }> {
+async function paymentDetails(): Promise<Partial<PaymentDetails>> {
   try {
     const { data } = await supabase
       .from("studio_settings")
       .select("legal_name, iban")
       .maybeSingle();
-    return {
-      holder: data?.legal_name?.trim() || PAYMENT_HOLDER,
-      iban: data?.iban?.trim() || PAYMENT_IBAN,
-    };
+    return { holder: data?.legal_name ?? "", iban: data?.iban ?? "" };
   } catch {
-    return { holder: PAYMENT_HOLDER, iban: PAYMENT_IBAN };
+    return {};
   }
 }
 

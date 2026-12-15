@@ -843,5 +843,19 @@
   "Aceptado el {0}": "Accepted on {0}",
   "Enlace copiado.": "Link copied.",
   "No se ha podido copiar el enlace.": "The link could not be copied.",
-  "Copiar enlace": "Copy link"
+  "Copiar enlace": "Copy link",
+  "Email del cliente": "Client's email",
+  "Ese email no parece correcto.": "That email does not look right.",
+  "Email guardado.": "Email saved.",
+  "Presupuesto enviado a {0}": "Quote sent to {0}",
+  "Presupuesto enviado a {0}, pero sin el PDF adjunto: no se ha podido generar.": "Quote sent to {0}, but without the PDF attached: it could not be generated.",
+  "Añade un email para poder enviar el presupuesto": "Add an email to be able to send the quote",
+  "Añade alguna línea al presupuesto antes de enviarlo.": "Add at least one line to the quote before sending it.",
+  "Esa dirección no admite nuestros emails (se dio de baja o los rechazó).": "That address does not accept our emails (it unsubscribed or rejected them).",
+  "Enviando…": "Sending…",
+  "Reenviar presupuesto": "Resend quote",
+  "Enviar presupuesto por email": "Send quote by email",
+  "Enviado el {0}": "Sent on {0}",
+  "Se enviará el presupuesto a {0}. ¿Enviar?": "The quote will be sent to {0}. Send it?",
+  "Enviar": "Send"
 }
