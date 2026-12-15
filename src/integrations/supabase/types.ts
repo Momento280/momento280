@@ -726,7 +726,9 @@ export type Database = {
           created_at: string
           discard_reason: string | null
           email: string | null
+          email_subject: string | null
           followup_email_sent_at: string | null
+          gmail_message_id: string | null
           guests_estimate: number | null
           id: string
           images: string[]
@@ -737,6 +739,7 @@ export type Database = {
           next_followup_at: string | null
           phone: string | null
           planner_id: string | null
+          received_at: string | null
           source: string
           status: string
           status_changed_at: string
@@ -748,7 +751,9 @@ export type Database = {
           created_at?: string
           discard_reason?: string | null
           email?: string | null
+          email_subject?: string | null
           followup_email_sent_at?: string | null
+          gmail_message_id?: string | null
           guests_estimate?: number | null
           id?: string
           images?: string[]
@@ -759,6 +764,7 @@ export type Database = {
           next_followup_at?: string | null
           phone?: string | null
           planner_id?: string | null
+          received_at?: string | null
           source?: string
           status?: string
           status_changed_at?: string
@@ -769,7 +775,9 @@ export type Database = {
           created_at?: string
           discard_reason?: string | null
           email?: string | null
+          email_subject?: string | null
           followup_email_sent_at?: string | null
+          gmail_message_id?: string | null
           guests_estimate?: number | null
           id?: string
           images?: string[]
@@ -780,6 +788,7 @@ export type Database = {
           next_followup_at?: string | null
           phone?: string | null
           planner_id?: string | null
+          received_at?: string | null
           source?: string
           status?: string
           status_changed_at?: string

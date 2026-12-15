@@ -29,6 +29,7 @@ export const LEAD_SOURCES: Option[] = [
   opt("instagram", "Instagram", "Instagram"),
   opt("whatsapp", "WhatsApp", "WhatsApp"),
   opt("email", "Email", "Email"),
+  opt("gmail", "Gmail", "Gmail"),
   opt("planner", "Planner", "Planner"),
   opt("otro", "Otro", "Other"),
 ];

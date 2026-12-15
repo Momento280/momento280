@@ -1,5 +1,6 @@
 # Roadmap
 
-- [ ] Preparar el acceso seguro de Make.com con token propio y una comprobación de conexión.
-- [ ] Añadir la lectura y escritura de los datos que elija la propietaria (pendiente de respuesta: leads, prospectos o bodas).
-- [ ] Probar la conexión y dejar las instrucciones concretas para Make.com.
+- [ ] Recibir leads de Gmail por POST receive-lead, con X-API-Key y validación de JSON.
+- [ ] Guardar asunto, fecha de recepción e identificador Gmail en leads; impedir duplicados sin alterar las políticas existentes.
+- [ ] Probar guardado y duplicados; entregar URL e instrucciones para Make.
+- [ ] Configurar MAKE_API_TOKEN de forma segura (formulario anterior rechazado; pendiente de la propietaria).
