@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Clock, Plus, Search } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowRight, Clock, Eye, EyeOff, MessageCircle, Plus, Search, Send, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { prospectsQuery } from "@/lib/queries";
+import { prospectsQuery, type Prospect } from "@/lib/queries";
+import { sendProspectReminderNow } from "@/lib/prospect-budget-email.functions";
 import { PROSPECT_SOURCES, PROSPECT_STATUSES, labelOf } from "@/lib/labels";
 import {
   PROSPECT_FOLLOWUP_DAYS,
@@ -15,12 +17,27 @@ import {
   formatEUR,
   formatPct,
   formatShortDate,
+  isEmail,
+  prospectAwaitingReply,
+  prospectNeedsAttention,
   prospectNeedsFollowup,
+  remindersSent,
+  whatsappLink,
 } from "@/lib/rules";
 import { cn } from "@/lib/utils";
-import { EmptyState, Field, PageHeader, Pill, SimpleSelect } from "@/components/bits";
+import { EmptyState, Field, Pill, SimpleSelect } from "@/components/bits";
 import { prospectTone } from "@/components/prospect-bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -71,6 +88,48 @@ function ProspectsPage() {
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const { prospects, items } = data;
+  const [reminding, setReminding] = useState<Prospect | null>(null);
+  const [rejecting, setRejecting] = useState<Prospect | null>(null);
+  const attention = prospects.filter((p) => prospectNeedsAttention(p)).length;
+  const refresh = () => qc.invalidateQueries({ queryKey: ["prospects"] });
+
+  const sendReminder = useServerFn(sendProspectReminderNow);
+  const remind = useMutation({
+    mutationFn: (p: Prospect) => sendReminder({ data: { prospectId: p.id } }),
+    onSuccess: (res) => {
+      if (res.ok) toast.success(tr("Recordatorio enviado a {0}", { 0: res.email }));
+      else if (res.error === "sin_email")
+        toast.warning(tr("Añade un email al prospecto para poder enviarle un recordatorio."));
+      else if (res.error === "no_aplica")
+        toast.warning(tr("Este prospecto ya no está esperando respuesta."));
+      else if (res.error === "bloqueado")
+        toast.error(tr("Esa dirección no admite nuestros emails (se dio de baja o los rechazó)."));
+      else toast.error(tr("No se ha podido enviar el email. Inténtalo de nuevo."));
+      void refresh();
+    },
+    onError: () => toast.error(tr("No se ha podido enviar el email. Inténtalo de nuevo.")),
+  });
+  const reject = useMutation({
+    mutationFn: async (p: Prospect) => {
+      const { error } = await supabase
+        .from("prospects")
+        .update({ status: "rechazado" })
+        .eq("id", p.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      toast.success(tr("Prospecto marcado como rechazado."));
+      void refresh();
+    },
+    onError: () => toast.error(tr("No se ha podido guardar.")),
+  });
+  const askToRemind = (p: Prospect) => {
+    if (!isEmail(p.contact_email ?? "")) {
+      toast.warning(tr("Añade un email al prospecto para poder enviarle un recordatorio."));
+      return;
+    }
+    setReminding(p);
+  };
 
   const totalOf = (id: string) => budgetTotal(items.filter((i) => i.prospect_id === id));
   const rate = conversionRate(prospects);
@@ -121,11 +180,29 @@ function ProspectsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={tr("Presupuestos sin boda")} title={tr("Prospección")}>
-        <Button variant="gold" onClick={() => setCreating(true)}>
-          <Plus /> {tr("Nuevo prospecto")}
-        </Button>
-      </PageHeader>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="eyebrow mb-1">{tr("Presupuestos sin boda")}</p>
+          <h1 className="flex items-center gap-3 text-3xl sm:text-4xl">
+            {tr("Prospección")}
+            {attention > 0 && (
+              <span
+                data-testid="attention-badge"
+                title={tr("Enviados hace más de 5 días, sin respuesta y sin recordatorio")}
+                aria-label={tr("{0} necesitan atención", { 0: attention })}
+                className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-destructive px-2 font-sans text-sm font-medium text-destructive-foreground"
+              >
+                {attention}
+              </span>
+            )}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="gold" onClick={() => setCreating(true)}>
+            <Plus /> {tr("Nuevo prospecto")}
+          </Button>
+        </div>
+      </div>
 
       <section aria-label={tr("Resumen")} className="mb-6 grid gap-3">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-7">
@@ -229,11 +306,15 @@ function ProspectsPage() {
       ) : (
         <ul className="grid gap-2">
           {filtered.map((p) => (
-            <li key={p.id}>
+            <li
+              key={p.id}
+              data-testid="prospect-card"
+              className="rounded-xl border bg-card shadow-soft transition-colors hover:border-gold"
+            >
               <Link
                 to="/prospeccion/$prospectId"
                 params={{ prospectId: p.id }}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-xl border bg-card p-4 shadow-soft transition-colors hover:border-gold sm:grid-cols-[minmax(0,1fr)_auto_7rem_auto]"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 p-4 sm:grid-cols-[minmax(0,1fr)_auto_7rem_auto]"
               >
                 <div className="min-w-0">
                   <p className="truncate font-display text-xl">{p.contact_name}</p>
@@ -246,10 +327,58 @@ function ProspectsPage() {
                 <p className="font-medium sm:text-right">{formatEUR(totalOf(p.id))}</p>
                 <ArrowRight className="size-4 justify-self-end text-muted-foreground" />
               </Link>
+              {prospectAwaitingReply(p) && (
+                <FollowUp
+                  prospect={p}
+                  busy={remind.isPending || reject.isPending}
+                  onRemind={() => askToRemind(p)}
+                  onReject={() => setRejecting(p)}
+                />
+              )}
             </li>
           ))}
         </ul>
       )}
+
+      <AlertDialog open={reminding !== null} onOpenChange={(o) => !o && setReminding(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Enviar recordatorio manual")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("Se enviará un recordatorio del presupuesto a {0}. ¿Enviar?", {
+                0: reminding?.contact_email?.trim() ?? "",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Cancelar")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => reminding && remind.mutate(reminding)}>
+              {tr("Enviar")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={rejecting !== null} onOpenChange={(o) => !o && setRejecting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {tr("¿Marcar a {0} como rechazado?", { 0: rejecting?.contact_name ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr(
+                "Dejará de recibir recordatorios y su enlace público mostrará que el presupuesto ya no está disponible.",
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Cancelar")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => rejecting && reject.mutate(rejecting)}>
+              {tr("Marcar como rechazado")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="max-h-[92vh] overflow-y-auto">
@@ -336,6 +465,82 @@ function ProspectsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** Where a prospect waiting on the client stands, and the quick ways to move it on. */
+function FollowUp({
+  prospect: p,
+  busy,
+  onRemind,
+  onReject,
+}: {
+  prospect: Prospect;
+  busy: boolean;
+  onRemind: () => void;
+  onReject: () => void;
+}) {
+  const reminders = remindersSent(p);
+  const viewed = p.budget_viewed_at ? daysSince(p.budget_viewed_at) : null;
+  const waiting = p.sent_at ? daysSince(p.sent_at) : null;
+  const whatsapp = whatsappLink(p.contact_phone);
+  return (
+    <div
+      data-testid="prospect-followup-row"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-4 py-3"
+    >
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        {viewed === null ? (
+          <Pill tone="red">
+            <EyeOff className="size-3.5" /> {tr("No abierto")}
+          </Pill>
+        ) : (
+          <Pill tone="gold">
+            <Eye className="size-3.5" />{" "}
+            {viewed === 0
+              ? tr("Visto hoy")
+              : viewed === 1
+                ? tr("Visto hace 1 día")
+                : tr("Visto hace {0} días", { 0: viewed })}
+          </Pill>
+        )}
+        {reminders > 0 && (
+          <Pill>
+            {reminders === 1 ? tr("1er recordatorio enviado") : tr("2 recordatorios enviados")}
+          </Pill>
+        )}
+        {waiting !== null && (
+          <span>
+            {waiting === 0
+              ? tr("Enviado hoy")
+              : waiting === 1
+                ? tr("Sin respuesta desde hace 1 día")
+                : tr("Sin respuesta desde hace {0} días", { 0: waiting })}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" disabled={busy} onClick={onRemind}>
+          <Send /> {tr("Enviar recordatorio manual")}
+        </Button>
+        {whatsapp && (
+          <Button asChild size="sm" variant="outline">
+            <a href={whatsapp} target="_blank" rel="noreferrer">
+              <MessageCircle /> {tr("Llamar/WhatsApp")}
+            </a>
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-destructive hover:text-destructive"
+          disabled={busy}
+          onClick={onReject}
+        >
+          <X /> {tr("Marcar como rechazado")}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -600,3 +600,69 @@ describe("sending a prospect's budget by email", () => {
     expect(isEmail("laura example.com")).toBe(false);
   });
 });
+
+describe("automatic follow-up of a sent budget", () => {
+  const at = new Date("2026-12-15T09:00:00Z");
+  const ago = (days: number) => new Date(at.getTime() - days * 86_400_000).toISOString();
+  const base = {
+    status: "presupuesto_enviado",
+    sent_at: ago(6),
+    accepted_at: null,
+    first_reminder_sent_at: null,
+    second_reminder_sent_at: null,
+  };
+
+  it("sends the first reminder more than 5 days after the budget, only once", async () => {
+    const { prospectFollowupDue, prospectNeedsAttention } = await import("@/lib/rules");
+    expect(prospectFollowupDue(base, at)).toBe("first_reminder");
+    expect(prospectNeedsAttention(base, at)).toBe(true);
+    expect(prospectFollowupDue({ ...base, sent_at: ago(5) }, at)).toBeNull();
+    expect(prospectFollowupDue({ ...base, first_reminder_sent_at: ago(1) }, at)).toBeNull();
+    expect(prospectFollowupDue({ ...base, sent_at: null }, at)).toBeNull();
+  });
+
+  it("sends the second reminder in follow-up more than 10 days after the budget", async () => {
+    const { prospectFollowupDue, prospectNeedsAttention } = await import("@/lib/rules");
+    const p = { ...base, status: "seguimiento", first_reminder_sent_at: ago(5) };
+    expect(prospectFollowupDue({ ...p, sent_at: ago(10) }, at)).toBeNull();
+    expect(prospectFollowupDue({ ...p, sent_at: ago(11) }, at)).toBe("second_reminder");
+    expect(prospectNeedsAttention({ ...p, sent_at: ago(11) }, at)).toBe(false);
+  });
+
+  it("marks no reply after more than 15 days with both reminders sent", async () => {
+    const { prospectFollowupDue } = await import("@/lib/rules");
+    const p = {
+      ...base,
+      status: "seguimiento",
+      first_reminder_sent_at: ago(10),
+      second_reminder_sent_at: ago(5),
+    };
+    expect(prospectFollowupDue({ ...p, sent_at: ago(15) }, at)).toBeNull();
+    expect(prospectFollowupDue({ ...p, sent_at: ago(16) }, at)).toBe("no_reply");
+  });
+
+  it("never reminds an accepted prospect or one in another status", async () => {
+    const { prospectFollowupDue } = await import("@/lib/rules");
+    expect(prospectFollowupDue({ ...base, sent_at: ago(30), accepted_at: ago(1) }, at)).toBeNull();
+    for (const status of ["nuevo", "aceptado", "rechazado", "sin_respuesta"]) {
+      expect(prospectFollowupDue({ ...base, sent_at: ago(30), status }, at)).toBeNull();
+    }
+  });
+
+  it("a manual reminder uses the first text, then the second", async () => {
+    const { nextReminderKind, remindersSent } = await import("@/lib/rules");
+    expect(nextReminderKind(base)).toBe("first");
+    expect(nextReminderKind({ first_reminder_sent_at: ago(1) })).toBe("second");
+    expect(remindersSent(base)).toBe(0);
+    expect(remindersSent({ first_reminder_sent_at: ago(2), second_reminder_sent_at: ago(1) })).toBe(2);
+  });
+
+  it("opens WhatsApp with the prospect's phone", async () => {
+    const { whatsappLink } = await import("@/lib/rules");
+    expect(whatsappLink("687 816 844")).toBe("https://wa.me/34687816844");
+    expect(whatsappLink("+34 687-816-844")).toBe("https://wa.me/34687816844");
+    expect(whatsappLink("0044 7700 900123")).toBe("https://wa.me/447700900123");
+    expect(whatsappLink("")).toBeNull();
+    expect(whatsappLink(null)).toBeNull();
+  });
+});

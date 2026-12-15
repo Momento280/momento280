@@ -1059,10 +1059,12 @@ export type Database = {
           contact_name: string
           contact_phone: string | null
           created_at: string
+          first_reminder_sent_at: string | null
           guests: number | null
           id: string
           notes: string
           public_token: string
+          second_reminder_sent_at: string | null
           sent_at: string | null
           source: string
           status: string
@@ -1080,10 +1082,12 @@ export type Database = {
           contact_name: string
           contact_phone?: string | null
           created_at?: string
+          first_reminder_sent_at?: string | null
           guests?: number | null
           id?: string
           notes?: string
           public_token?: string
+          second_reminder_sent_at?: string | null
           sent_at?: string | null
           source?: string
           status?: string
@@ -1100,10 +1104,12 @@ export type Database = {
           contact_name?: string
           contact_phone?: string | null
           created_at?: string
+          first_reminder_sent_at?: string | null
           guests?: number | null
           id?: string
           notes?: string
           public_token?: string
+          second_reminder_sent_at?: string | null
           sent_at?: string | null
           source?: string
           status?: string

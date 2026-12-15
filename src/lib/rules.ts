@@ -1347,3 +1347,73 @@ export function isEmail(value: string): boolean {
 export function prospectStatusAfterSend(status: string): string {
   return status === "aceptado" ? "aceptado" : "presupuesto_enviado";
 }
+
+/** Days after the budget email for each automatic step of the prospect follow-up. */
+export const PROSPECT_REMINDER_DAYS = { first: 5, second: 10, noReply: 15 } as const;
+
+export type ProspectFollowupStep = "first_reminder" | "second_reminder" | "no_reply";
+
+type FollowupProspect = {
+  status: string;
+  sent_at: string | null;
+  accepted_at: string | null;
+  first_reminder_sent_at: string | null;
+  second_reminder_sent_at: string | null;
+};
+
+/**
+ * What the daily follow-up owes a prospect: the first reminder more than 5 days after the budget
+ * was emailed, the second after more than 10, and «Sin respuesta» after more than 15 with both
+ * reminders sent. Nothing once the client has accepted; opening the link changes nothing.
+ */
+export function prospectFollowupDue(
+  p: FollowupProspect,
+  now: Date = new Date(),
+): ProspectFollowupStep | null {
+  if (p.accepted_at || !p.sent_at) return null;
+  const days = (now.getTime() - new Date(p.sent_at).getTime()) / DAY_MS;
+  if (p.status === "presupuesto_enviado") {
+    return !p.first_reminder_sent_at && days > PROSPECT_REMINDER_DAYS.first
+      ? "first_reminder"
+      : null;
+  }
+  if (p.status !== "seguimiento") return null;
+  if (!p.second_reminder_sent_at) {
+    return days > PROSPECT_REMINDER_DAYS.second ? "second_reminder" : null;
+  }
+  return days > PROSPECT_REMINDER_DAYS.noReply ? "no_reply" : null;
+}
+
+/** Sent more than 5 days ago, no reply and no reminder yet: counted in the panel's red badge. */
+export function prospectNeedsAttention(p: FollowupProspect, now: Date = new Date()): boolean {
+  return prospectFollowupDue(p, now) === "first_reminder";
+}
+
+/** Whether a prospect is waiting on the client, which is when the panel shows its follow-up. */
+export function prospectAwaitingReply(p: { status: string }): boolean {
+  return p.status === "presupuesto_enviado" || p.status === "seguimiento";
+}
+
+/** Reminder a manual send uses: the first text until a reminder has gone out, the second after. */
+export function nextReminderKind(p: {
+  first_reminder_sent_at: string | null;
+}): "first" | "second" {
+  return p.first_reminder_sent_at ? "second" : "first";
+}
+
+/** How many reminders a prospect has received. */
+export function remindersSent(p: {
+  first_reminder_sent_at: string | null;
+  second_reminder_sent_at: string | null;
+}): number {
+  return (p.first_reminder_sent_at ? 1 : 0) + (p.second_reminder_sent_at ? 1 : 0);
+}
+
+/** WhatsApp chat with a phone as the team typed it; Spanish numbers may come without prefix. */
+export function whatsappLink(phone: string | null | undefined): string | null {
+  const raw = (phone ?? "").trim();
+  let digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  else if (!raw.startsWith("+") && digits.length === 9) digits = `34${digits}`;
+  return digits.length >= 9 ? `https://wa.me/${digits}` : null;
+}

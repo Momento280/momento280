@@ -1,6 +1,6 @@
 import { EmailAPIError } from "@lovable.dev/email-js";
 import { buildBudgetPdf, budgetPdfName, type PaymentDetails, type PdfLine } from "@/lib/budget-pdf";
-import { BUDGET_CONTACT_EMAIL } from "@/lib/email-templates/presupuesto-prospecto";
+import { BUDGET_CONTACT_EMAIL } from "@/lib/email-templates/prospect-email-layout";
 import { sendTemplateEmail } from "@/lib/email-templates/send-email";
 import { formatDate, publicBudgetUrl } from "@/lib/rules";
 

@@ -2,6 +2,8 @@ import type { ComponentType } from 'react'
 import { template as notificacionCambio } from './notificacion-cambio'
 import { template as presupuestoEnviado } from './presupuesto-enviado'
 import { template as presupuestoProspecto } from './presupuesto-prospecto'
+import { template as recordatorioPresupuesto1 } from './recordatorio-presupuesto-1'
+import { template as recordatorioPresupuesto2 } from './recordatorio-presupuesto-2'
 import { template as recordatorioCita } from './recordatorio-cita'
 import { template as primerContacto } from './primer-contacto'
 import { template as recordatorioSeguimiento } from './recordatorio-seguimiento'
@@ -28,6 +30,8 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'recordatorio-seguimiento': recordatorioSeguimiento,
   'presupuesto-enviado': presupuestoEnviado,
   'presupuesto-prospecto': presupuestoProspecto,
+  'recordatorio-presupuesto-1': recordatorioPresupuesto1,
+  'recordatorio-presupuesto-2': recordatorioPresupuesto2,
   'notificacion-cambio': notificacionCambio,
   'recordatorio-cita': recordatorioCita,
 }

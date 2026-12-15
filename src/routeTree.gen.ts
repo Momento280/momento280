@@ -32,6 +32,7 @@ import { Route as AuthenticatedAdminLeadsLeadIdRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminProspeccionIndexRouteImport } from './routes/_authenticated/_admin/prospeccion.index'
 import { Route as AuthenticatedAdminProspeccionProspectIdRouteImport } from './routes/_authenticated/_admin/prospeccion.$prospectId'
 import { Route as ApiPublicJobsLeadRemindersRouteImport } from './routes/api/public/jobs/lead-reminders'
+import { Route as ApiPublicJobsProspectFollowupsRouteImport } from './routes/api/public/jobs/prospect-followups'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
@@ -161,6 +162,12 @@ const ApiPublicJobsLeadRemindersRoute =
     path: '/api/public/jobs/lead-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsProspectFollowupsRoute =
+  ApiPublicJobsProspectFollowupsRouteImport.update({
+    id: '/api/public/jobs/prospect-followups',
+    path: '/api/public/jobs/prospect-followups',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -187,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
   '/prospeccion/$prospectId': typeof AuthenticatedAdminProspeccionProspectIdRoute
   '/api/public/jobs/lead-reminders': typeof ApiPublicJobsLeadRemindersRoute
+  '/api/public/jobs/prospect-followups': typeof ApiPublicJobsProspectFollowupsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/bodas/': typeof AuthenticatedAdminBodasIndexRoute
   '/leads/': typeof AuthenticatedAdminLeadsIndexRoute
@@ -211,6 +219,7 @@ export interface FileRoutesByTo {
   '/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
   '/prospeccion/$prospectId': typeof AuthenticatedAdminProspeccionProspectIdRoute
   '/api/public/jobs/lead-reminders': typeof ApiPublicJobsLeadRemindersRoute
+  '/api/public/jobs/prospect-followups': typeof ApiPublicJobsProspectFollowupsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/bodas': typeof AuthenticatedAdminBodasIndexRoute
   '/leads': typeof AuthenticatedAdminLeadsIndexRoute
@@ -238,6 +247,7 @@ export interface FileRoutesById {
   '/_authenticated/_admin/leads/$leadId': typeof AuthenticatedAdminLeadsLeadIdRoute
   '/_authenticated/_admin/prospeccion/$prospectId': typeof AuthenticatedAdminProspeccionProspectIdRoute
   '/api/public/jobs/lead-reminders': typeof ApiPublicJobsLeadRemindersRoute
+  '/api/public/jobs/prospect-followups': typeof ApiPublicJobsProspectFollowupsRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
   '/_authenticated/_admin/bodas/': typeof AuthenticatedAdminBodasIndexRoute
   '/_authenticated/_admin/leads/': typeof AuthenticatedAdminLeadsIndexRoute
@@ -264,6 +274,7 @@ export interface FileRouteTypes {
     | '/leads/$leadId'
     | '/prospeccion/$prospectId'
     | '/api/public/jobs/lead-reminders'
+    | '/api/public/jobs/prospect-followups'
     | '/lovable/email/transactional/preview'
     | '/bodas/'
     | '/leads/'
@@ -288,6 +299,7 @@ export interface FileRouteTypes {
     | '/leads/$leadId'
     | '/prospeccion/$prospectId'
     | '/api/public/jobs/lead-reminders'
+    | '/api/public/jobs/prospect-followups'
     | '/lovable/email/transactional/preview'
     | '/bodas'
     | '/leads'
@@ -314,6 +326,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_admin/leads/$leadId'
     | '/_authenticated/_admin/prospeccion/$prospectId'
     | '/api/public/jobs/lead-reminders'
+    | '/api/public/jobs/prospect-followups'
     | '/lovable/email/transactional/preview'
     | '/_authenticated/_admin/bodas/'
     | '/_authenticated/_admin/leads/'
@@ -327,6 +340,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   PresupuestoTokenRoute: typeof PresupuestoTokenRoute
   ApiPublicJobsLeadRemindersRoute: typeof ApiPublicJobsLeadRemindersRoute
+  ApiPublicJobsProspectFollowupsRoute: typeof ApiPublicJobsProspectFollowupsRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -493,6 +507,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsLeadRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/prospect-followups': {
+      id: '/api/public/jobs/prospect-followups'
+      path: '/api/public/jobs/prospect-followups'
+      fullPath: '/api/public/jobs/prospect-followups'
+      preLoaderRoute: typeof ApiPublicJobsProspectFollowupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -568,6 +589,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   PresupuestoTokenRoute: PresupuestoTokenRoute,
   ApiPublicJobsLeadRemindersRoute: ApiPublicJobsLeadRemindersRoute,
+  ApiPublicJobsProspectFollowupsRoute: ApiPublicJobsProspectFollowupsRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport

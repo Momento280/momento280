@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isEmail, prospectStatusAfterSend } from "@/lib/rules";
+import { isEmail, nextReminderKind, prospectAwaitingReply, prospectStatusAfterSend } from "@/lib/rules";
 import { sendProspectBudgetEmail } from "./prospect-budget-email.server";
+import { FOLLOWUP_COLUMNS, sendProspectReminder } from "./prospect-followups.server";
 
 export type SendProspectBudgetResult =
   | { ok: true; email: string; pdf: boolean }
@@ -53,8 +54,44 @@ export const sendProspectBudget = createServerFn({ method: "POST" })
       .update({
         status: prospectStatusAfterSend(prospect.data.status),
         sent_at: new Date().toISOString(),
+        // A budget sent again starts its follow-up again.
+        first_reminder_sent_at: null,
+        second_reminder_sent_at: null,
       })
       .eq("id", prospect.data.id);
     if (saved.error) console.error("prospect sent mark failed", saved.error.message);
     return { ok: true, email, pdf: outcome.pdf };
+  });
+
+export type SendProspectReminderResult =
+  | { ok: true; email: string }
+  | {
+      ok: false;
+      error: "sin_email" | "no_aplica" | "bloqueado" | "dominio_pendiente" | "fallido";
+    };
+
+/**
+ * Sends a budget reminder by hand to a prospect waiting on the client: the first reminder's text
+ * until one has gone out, the second's after. It counts as that reminder, so the daily follow-up
+ * does not repeat it. Team only.
+ */
+export const sendProspectReminderNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ prospectId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<SendProspectReminderResult> => {
+    const db = context.supabase;
+    const check = await db.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+    if (check.data !== true) throw new Error("Solo el equipo de Momento280 puede enviar recordatorios");
+
+    const prospect = await db
+      .from("prospects")
+      .select(FOLLOWUP_COLUMNS)
+      .eq("id", data.prospectId)
+      .maybeSingle();
+    if (prospect.error || !prospect.data) return { ok: false, error: "fallido" };
+    if (!prospectAwaitingReply(prospect.data)) return { ok: false, error: "no_aplica" };
+
+    const outcome = await sendProspectReminder(db, prospect.data, nextReminderKind(prospect.data));
+    if (outcome === "enviado") return { ok: true, email: prospect.data.contact_email?.trim() ?? "" };
+    return { ok: false, error: outcome === "ya_enviado" ? "no_aplica" : outcome };
   });
