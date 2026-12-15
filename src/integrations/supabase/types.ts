@@ -954,6 +954,7 @@ export type Database = {
           position: number
           prospect_id: string
           quantity: number
+          rejected: boolean
           unit_price: number
         }
         ComputedFields: never
@@ -966,6 +967,7 @@ export type Database = {
           position?: number
           prospect_id: string
           quantity?: number
+          rejected?: boolean
           unit_price?: number
         }
         Update: {
@@ -977,6 +979,7 @@ export type Database = {
           position?: number
           prospect_id?: string
           quantity?: number
+          rejected?: boolean
           unit_price?: number
         }
         Relationships: [
@@ -1049,7 +1052,9 @@ export type Database = {
       }
       prospects: {
         Row: {
+          accepted_at: string | null
           assigned_to: string | null
+          budget_viewed_at: string | null
           contact_email: string | null
           contact_name: string
           contact_phone: string | null
@@ -1057,6 +1062,7 @@ export type Database = {
           guests: number | null
           id: string
           notes: string
+          public_token: string
           source: string
           status: string
           status_changed_at: string
@@ -1066,7 +1072,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accepted_at?: string | null
           assigned_to?: string | null
+          budget_viewed_at?: string | null
           contact_email?: string | null
           contact_name: string
           contact_phone?: string | null
@@ -1074,6 +1082,7 @@ export type Database = {
           guests?: number | null
           id?: string
           notes?: string
+          public_token?: string
           source?: string
           status?: string
           status_changed_at?: string
@@ -1082,7 +1091,9 @@ export type Database = {
           wedding_id?: string | null
         }
         Update: {
+          accepted_at?: string | null
           assigned_to?: string | null
+          budget_viewed_at?: string | null
           contact_email?: string | null
           contact_name?: string
           contact_phone?: string | null
@@ -1090,6 +1101,7 @@ export type Database = {
           guests?: number | null
           id?: string
           notes?: string
+          public_token?: string
           source?: string
           status?: string
           status_changed_at?: string
@@ -1539,6 +1551,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_prospect_budget: { Args: { p_token: string }; Returns: undefined }
       budget_visible: { Args: { _wedding_id: string }; Returns: boolean }
       can_access_media: { Args: { _name: string }; Returns: boolean }
       can_access_wedding: { Args: { _wedding_id: string }; Returns: boolean }
@@ -1576,6 +1589,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      get_prospect_by_token: { Args: { p_token: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1607,6 +1621,7 @@ export type Database = {
         Args: { _desc: string; _wedding: string }
         Returns: undefined
       }
+      mark_prospect_viewed: { Args: { p_token: string }; Returns: undefined }
       notify_admins: {
         Args: {
           _body: string
@@ -1659,6 +1674,10 @@ export type Database = {
       }
       set_design_status: {
         Args: { _design_id: string; _status: string }
+        Returns: undefined
+      }
+      strike_prospect_item: {
+        Args: { item_id: string; p_token: string; struck: boolean }
         Returns: undefined
       }
     }

@@ -1061,6 +1061,20 @@ export function prospectNeedsFollowup(p: ProspectLike, now: Date = new Date()): 
   return daysSince(p.status_changed_at, now) > PROSPECT_FOLLOWUP_DAYS;
 }
 
+/** Address clients open their public budget at. */
+export const PUBLIC_APP_URL = "https://app.momento280.com";
+
+/** The link a potential client opens, without an account, to see and accept their budget. */
+export function publicBudgetUrl(token: string): string {
+  return `${PUBLIC_APP_URL}/presupuesto/${token}`;
+}
+
+/** Studio WhatsApp, opened from the public budget with the question already started. */
+export function budgetQuestionLink(eventName: string): string {
+  const text = `Hola, tengo una consulta sobre el presupuesto para ${eventName}`;
+  return `https://wa.me/34687816844?text=${encodeURIComponent(text)}`;
+}
+
 /** Accepted prospects over all prospects, as a percentage; null when there are none. */
 export function conversionRate(prospects: { status: string }[]): number | null {
   if (prospects.length === 0) return null;

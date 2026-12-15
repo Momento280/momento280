@@ -17,6 +17,7 @@ import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedInicioRouteImport } from './routes/_authenticated/inicio'
 import { Route as AuthenticatedMiBodaRouteImport } from './routes/_authenticated/mi-boda'
 import { Route as AuthenticatedMisBodasRouteImport } from './routes/_authenticated/mis-bodas'
+import { Route as PresupuestoTokenRouteImport } from './routes/presupuesto.$token'
 import { Route as AuthenticatedAdminCalendarioRouteImport } from './routes/_authenticated/_admin/calendario'
 import { Route as AuthenticatedAdminCatalogoRouteImport } from './routes/_authenticated/_admin/catalogo'
 import { Route as AuthenticatedAdminPlantillasRouteImport } from './routes/_authenticated/_admin/plantillas'
@@ -70,6 +71,11 @@ const AuthenticatedMisBodasRoute = AuthenticatedMisBodasRouteImport.update({
   id: '/mis-bodas',
   path: '/mis-bodas',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const PresupuestoTokenRoute = PresupuestoTokenRouteImport.update({
+  id: '/presupuesto/$token',
+  path: '/presupuesto/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminCalendarioRoute =
   AuthenticatedAdminCalendarioRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/inicio': typeof AuthenticatedInicioRoute
   '/mi-boda': typeof AuthenticatedMiBodaRoute
   '/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/presupuesto/$token': typeof PresupuestoTokenRoute
   '/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/inicio': typeof AuthenticatedInicioRoute
   '/mi-boda': typeof AuthenticatedMiBodaRoute
   '/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/presupuesto/$token': typeof PresupuestoTokenRoute
   '/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
@@ -218,6 +226,7 @@ export interface FileRoutesById {
   '/_authenticated/inicio': typeof AuthenticatedInicioRoute
   '/_authenticated/mi-boda': typeof AuthenticatedMiBodaRoute
   '/_authenticated/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/presupuesto/$token': typeof PresupuestoTokenRoute
   '/_authenticated/_admin/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/_authenticated/_admin/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/_authenticated/_admin/plantillas': typeof AuthenticatedAdminPlantillasRoute
@@ -243,6 +252,7 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/mi-boda'
     | '/mis-bodas'
+    | '/presupuesto/$token'
     | '/calendario'
     | '/catalogo'
     | '/plantillas'
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/mi-boda'
     | '/mis-bodas'
+    | '/presupuesto/$token'
     | '/calendario'
     | '/catalogo'
     | '/plantillas'
@@ -291,6 +302,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inicio'
     | '/_authenticated/mi-boda'
     | '/_authenticated/mis-bodas'
+    | '/presupuesto/$token'
     | '/_authenticated/_admin/calendario'
     | '/_authenticated/_admin/catalogo'
     | '/_authenticated/_admin/plantillas'
@@ -313,6 +325,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  PresupuestoTokenRoute: typeof PresupuestoTokenRoute
   ApiPublicJobsLeadRemindersRoute: typeof ApiPublicJobsLeadRemindersRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
@@ -374,6 +387,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/mis-bodas'
       preLoaderRoute: typeof AuthenticatedMisBodasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/presupuesto/$token': {
+      id: '/presupuesto/$token'
+      path: '/presupuesto/$token'
+      fullPath: '/presupuesto/$token'
+      preLoaderRoute: typeof PresupuestoTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/_admin/calendario': {
       id: '/_authenticated/_admin/calendario'
@@ -546,6 +566,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  PresupuestoTokenRoute: PresupuestoTokenRoute,
   ApiPublicJobsLeadRemindersRoute: ApiPublicJobsLeadRemindersRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }

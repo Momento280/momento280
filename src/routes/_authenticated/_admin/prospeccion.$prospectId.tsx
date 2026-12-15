@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Download, FileUp, Heart, Plus, Trash2 } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { ArrowLeft, Copy, Download, ExternalLink, Eye, EyeOff, FileUp, Heart, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,10 +10,13 @@ import { PROSPECT_SOURCES, PROSPECT_STATUSES, labelOf } from "@/lib/labels";
 import { budgetPdfName, downloadBudgetPdf } from "@/lib/budget-pdf";
 import {
   budgetTotal,
+  dateLocale,
   daysSince,
+  formatDate,
   formatEUR,
   formatShortDate,
   prospectNeedsFollowup,
+  publicBudgetUrl,
 } from "@/lib/rules";
 import { BudgetLines, type BudgetLinePatch } from "@/components/budget-lines";
 import { EmptyState, Field, Pill, SimpleSelect } from "@/components/bits";
@@ -388,6 +392,7 @@ function ProspectView({
               </Button>
             </div>
           </div>
+          <PublicLink prospect={prospect} />
           {items.length === 0 ? (
             <EmptyState
               title={tr("Presupuesto vacío")}
@@ -476,6 +481,68 @@ function ProspectView({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+/** The link the client opens without an account, and whether they have opened it. */
+function PublicLink({ prospect }: { prospect: Prospect }) {
+  const url = publicBudgetUrl(prospect.public_token);
+  return (
+    <div
+      data-testid="public-link"
+      className="grid gap-2 rounded-xl border bg-card p-4 shadow-soft sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+    >
+      <div className="min-w-0">
+        <p className="eyebrow mb-1">{tr("Enlace público")}</p>
+        <p className="truncate text-sm">
+          {tr("Enlace:")} <span className="font-medium">{url.replace("https://", "")}</span>
+        </p>
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            {prospect.budget_viewed_at ? (
+              <>
+                <Eye className="size-4 text-gold-deep" />
+                {tr("Visto {0}", {
+                  0: formatDistanceToNow(new Date(prospect.budget_viewed_at), {
+                    addSuffix: true,
+                    locale: dateLocale(),
+                  }),
+                })}
+              </>
+            ) : (
+              <>
+                <EyeOff className="size-4" /> {tr("No abierto todavía")}
+              </>
+            )}
+          </span>
+          {prospect.accepted_at && (
+            <span>
+              {tr("Aceptado el {0}", { 0: formatDate(prospect.accepted_at.slice(0, 10)) })}
+            </span>
+          )}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              toast.success(tr("Enlace copiado."));
+            } catch {
+              toast.error(tr("No se ha podido copiar el enlace."));
+            }
+          }}
+        >
+          <Copy /> {tr("Copiar enlace")}
+        </Button>
+        <Button asChild variant="ghost">
+          <Link to="/presupuesto/$token" params={{ token: prospect.public_token }} target="_blank">
+            <ExternalLink /> {tr("Abrir")}
+          </Link>
+        </Button>
+      </div>
     </div>
   );
 }

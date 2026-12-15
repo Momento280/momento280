@@ -835,5 +835,13 @@
   "Saltar los que ya existen": "Skip the existing ones",
   "Sobrescribir con los del archivo": "Overwrite with the ones in the file",
   "Fila {0}: {1}": "Row {0}: {1}",
-  "Cerrar": "Close"
+  "Cerrar": "Close",
+  "Enlace público": "Public link",
+  "Enlace:": "Link:",
+  "Visto {0}": "Viewed {0}",
+  "No abierto todavía": "Not opened yet",
+  "Aceptado el {0}": "Accepted on {0}",
+  "Enlace copiado.": "Link copied.",
+  "No se ha podido copiar el enlace.": "The link could not be copied.",
+  "Copiar enlace": "Copy link"
 }

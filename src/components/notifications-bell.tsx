@@ -60,6 +60,8 @@ export function NotificationsBell({ role }: { role: Role }) {
     if (!n.entity_id) return;
     if (n.entity === "lead" && role === "admin") {
       void navigate({ to: "/leads/$leadId", params: { leadId: n.entity_id } });
+    } else if (n.entity === "prospect" && role === "admin") {
+      void navigate({ to: "/prospeccion/$prospectId", params: { prospectId: n.entity_id } });
     } else if (n.entity === "wedding") {
       if (role === "cliente") void navigate({ to: "/mi-boda" });
       else

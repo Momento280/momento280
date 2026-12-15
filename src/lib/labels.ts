@@ -195,6 +195,12 @@ export function roleLabel(role: string | null | undefined): string {
   return l ? pick(l.es, l.en) : "";
 }
 
+/** The Spanish wording whatever the language in use, for pages that are always in Spanish. */
+export function labelEs(options: Option[], value: string | null | undefined): string {
+  const o = options.find((x) => x.value === value) as (Option & Partial<Both>) | undefined;
+  return o?.es ?? o?.label ?? value ?? "";
+}
+
 export function labelOf(options: Option[], value: string | null | undefined): string {
   return options.find((o) => o.value === value)?.label ?? value ?? "";
 }

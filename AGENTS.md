@@ -52,7 +52,7 @@ use the editor.
 - Budget lines are ordered by `position` (insert trigger; reordered only via the `reorder_budget_items` / `reorder_prospect_items` RPCs).
 - `budget_items.rejected` changes only via the `set_budget_item_rejected` RPC (planner or couple; a trigger refuses the team); `budgetTotal`, `budgetSections` and `marginsByGroup` skip rejected lines.
 - Budget PDF: `src/lib/budget-pdf.ts` (`budgetSections`, `budgetConditions`).
-- Prospects (`prospects`, `prospect_budget_items`) are admin-only (`_admin/prospeccion*`) and become weddings only via the `convert_prospect_to_wedding` RPC.
+- Prospects (`prospects`, `prospect_budget_items`) are admin-only (`_admin/prospeccion*`) and become weddings only via the `convert_prospect_to_wedding` RPC. Public budget page `/presupuesto/$token` (no account, Spanish only, no `tr()`) uses only the token RPCs (`get_prospect_by_token`, `strike_prospect_item`, `accept_prospect_budget`, `mark_prospect_viewed`). Why: anonymous visitors must never reach tables, costs or notes.
 - Leads are deleted via `deleteLeads` (`src/lib/leads.ts`, also clears `leads/<id>/` files); `leads.is_demo` flags seed data.
 - The couple photo (`weddings.couple_photo_path`, files in `weddings/<id>/couple/`) is set only via the `set_couple_photo` RPC. Why: planners cannot update weddings.
 - Email links: `APP_URL`.

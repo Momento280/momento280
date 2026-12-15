@@ -301,7 +301,7 @@ export const prospectsQuery = queryOptions({
   queryFn: async () => {
     const [prospects, items] = await Promise.all([
       supabase.from("prospects").select("*").order("created_at", { ascending: false }),
-      supabase.from("prospect_budget_items").select("prospect_id, quantity, unit_price"),
+      supabase.from("prospect_budget_items").select("prospect_id, quantity, unit_price, rejected"),
     ]);
     return { prospects: must(prospects), items: must(items) };
   },
@@ -328,6 +328,38 @@ export const prospectQuery = (id: string) =>
       const p = maybe<Prospect>(prospect);
       if (!p) return null;
       return { prospect: p, items: must(items), costs: must(costs) };
+    },
+  });
+
+export type PublicBudgetLine = {
+  id: string;
+  category: string | null;
+  name: string;
+  description: string | null;
+  quantity: number;
+  unit_price: number;
+  rejected: boolean;
+};
+export type PublicBudget =
+  | { unavailable: true }
+  | {
+      unavailable: false;
+      contact_name: string;
+      wedding_date: string | null;
+      venue: string | null;
+      status: string;
+      accepted_at: string | null;
+      items: PublicBudgetLine[];
+    };
+
+/** What a client sees through the public link of their budget; null when the link matches nothing. No sign-in. */
+export const publicBudgetQuery = (token: string) =>
+  queryOptions({
+    queryKey: ["public-budget", token],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_prospect_by_token", { p_token: token });
+      if (error) throw new Error(error.message);
+      return (data ?? null) as PublicBudget | null;
     },
   });
 

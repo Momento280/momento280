@@ -20,6 +20,7 @@ const EMAILED_TYPES = [
   "seating_locked",
   "wedding_status",
   "guests_imported",
+  "prospect_accepted",
 ];
 
 /** Example accounts have made-up addresses: writing to them would only bounce. */
@@ -63,7 +64,9 @@ export async function sendPendingNotificationEmails(admin: SupabaseClient<Databa
         ? roleOf.get(n.user_id) === "cliente"
           ? `${APP_URL}/mi-boda`
           : `${APP_URL}/bodas/${n.entity_id}?tab=${notificationTab(n.type)}`
-        : APP_URL;
+        : n.entity === "prospect" && n.entity_id
+          ? `${APP_URL}/prospeccion/${n.entity_id}`
+          : APP_URL;
     try {
       const result = await sendTemplateEmail("notificacion-cambio", profile.email, {
         templateData: { nombre: profile.full_name, titulo: n.title, texto: n.body ?? "", enlace },
