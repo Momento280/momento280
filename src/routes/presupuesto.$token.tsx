@@ -13,9 +13,11 @@ import { PRODUCT_CATEGORIES, labelEs } from "@/lib/labels";
 import {
   budgetQuestionLink,
   budgetSections,
+  DEFAULT_VAT_PERCENTAGE,
   budgetTotal,
   lineTotal,
-  vatBreakdown,
+  vatAt,
+  vatPercentText,
 } from "@/lib/rules";
 import { Wordmark } from "@/components/brand";
 import {
@@ -123,7 +125,8 @@ function Budget({ token, budget }: { token: string; budget: OpenBudget }) {
   const [confirming, setConfirming] = useState(false);
   const [justAccepted, setJustAccepted] = useState(false);
   const accepted = budget.status === "aceptado";
-  const totals = vatBreakdown(budgetTotal(budget.items), true);
+  const vatPercentage = Number(budget.vat_percentage ?? DEFAULT_VAT_PERCENTAGE);
+  const totals = vatAt(budgetTotal(budget.items), vatPercentage);
   const sections = budgetSections(budget.items);
 
   const strike = useMutation({
@@ -245,7 +248,7 @@ function Budget({ token, budget }: { token: string; budget: OpenBudget }) {
             className="grid gap-2 rounded-xl border bg-card p-5 shadow-soft"
           >
             <Total label="Subtotal" value={eur(totals.subtotal)} testId="subtotal" />
-            <Total label="IVA (21%)" value={eur(totals.vat)} testId="iva" />
+            <Total label={`IVA (${vatPercentText(vatPercentage)}%)`} value={eur(totals.vat)} testId="iva" />
             <div className="mt-1 flex items-baseline justify-between gap-3 border-t pt-3">
               <span className="text-lg font-medium">Total</span>
               <span className="font-display text-4xl" data-testid="total">

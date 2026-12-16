@@ -10,7 +10,7 @@ import { tr } from "@/lib/i18n";
 /** The planner's briefing of a wedding: venue, style, the pieces she needs and her attachments. Team and planner. */
 export function BriefingCard({ wedding }: { wedding: Wedding }) {
   const briefing = readBriefing(wedding.briefing);
-  if (!briefing && !wedding.venue) return null;
+  if (!briefing && !wedding.venue && !wedding.planner_notes) return null;
   const pieces = briefing ? briefingPieces(briefing) : [];
   return (
     <section className="rounded-xl border bg-card p-5 shadow-soft" data-testid="briefing">
@@ -42,6 +42,13 @@ export function BriefingCard({ wedding }: { wedding: Wedding }) {
                 </li>
               ))}
             </ul>
+          </Row>
+        )}
+        {wedding.planner_notes && (
+          <Row label={tr("Notas o peticiones adicionales")}>
+            <span className="whitespace-pre-line" data-testid="planner-notes">
+              {wedding.planner_notes}
+            </span>
           </Row>
         )}
         {briefing && briefing.files.length > 0 && (

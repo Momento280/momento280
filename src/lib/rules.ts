@@ -537,13 +537,17 @@ export function extraModificationIds(mods: ModificationLike[]): Set<string> {
   );
 }
 
-/** How a design file is stored and shown: images and PDFs preview, Illustrator files only download. */
-export function designFileType(name: string, mime: string): "image" | "pdf" | "ai" | null {
-  const ext = (name.split(".").pop() ?? "").toLowerCase();
+/** Image formats a browser can show; TIFF, PSD and the like are images it cannot. */
+const SHOWN_IMAGES = ["png", "jpg", "jpeg", "webp", "gif", "avif"];
+
+/** How a design file is stored and shown: images and PDFs preview, any other file only downloads. */
+export function designFileType(name: string, mime: string): "image" | "pdf" | "ai" | "file" {
+  const ext = name.includes(".") ? (name.split(".").pop() ?? "").toLowerCase() : "";
   if (ext === "pdf" || mime === "application/pdf") return "pdf";
   if (ext === "ai") return "ai";
-  if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "webp"].includes(ext)) return "image";
-  return null;
+  if (SHOWN_IMAGES.includes(ext) || (!ext && /^image\/(png|jpeg|webp|gif|avif)$/.test(mime)))
+    return "image";
+  return "file";
 }
 
 /** Wedding tab a notification of a given type should open. */
@@ -854,9 +858,37 @@ export function vatBreakdown(
   subtotal: number,
   included: boolean,
 ): { subtotal: number; vat: number; total: number } {
-  const vat = included ? Math.round(subtotal * VAT_RATE * 100) / 100 : 0;
+  return vatAt(subtotal, included ? VAT_RATE * 100 : 0);
+}
+
+/** VAT percentages offered for a prospect's budget; any other is typed by hand. */
+export const VAT_PERCENTAGES = [21, 10, 4, 0];
+export const DEFAULT_VAT_PERCENTAGE = 21;
+
+/** Subtotal, VAT and total of a budget at a VAT percentage (21 for 21 %). */
+export function vatAt(
+  subtotal: number,
+  percentage: number,
+): { subtotal: number; vat: number; total: number } {
+  const vat = Math.round(subtotal * percentage) / 100;
   return { subtotal, vat, total: Math.round((subtotal + vat) * 100) / 100 };
 }
+
+/** A typed VAT percentage as a number between 0 and 100 with up to two decimals; null when it is not one. */
+export function parseVatPercentage(text: string): number | null {
+  const t = text.trim().replace("%", "").trim().replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const n = Number(t);
+  return n <= 100 ? n : null;
+}
+
+/** "21" or "10,5": a VAT percentage as written in Spanish, without the sign. */
+export const vatPercentText = (percentage: number, lang: "es" | "en" = "es") =>
+  lang === "en" ? String(percentage) : String(percentage).replace(".", ",");
+
+/** "IVA (21%)" / "VAT (21%)". */
+export const vatLabel = (percentage: number) =>
+  tr("IVA ({0}%)", { 0: vatPercentText(percentage, getLang()) });
 
 /** "1.250,50 €", "1,250.50" or "12,5" as a number; null when the text is not an amount. */
 export function parseAmount(text: string): number | null {

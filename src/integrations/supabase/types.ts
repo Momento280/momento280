@@ -1148,6 +1148,7 @@ export type Database = {
           source: string
           status: string
           status_changed_at: string
+          vat_percentage: number
           venue: string | null
           wedding_date: string | null
           wedding_id: string | null
@@ -1171,6 +1172,7 @@ export type Database = {
           source?: string
           status?: string
           status_changed_at?: string
+          vat_percentage?: number
           venue?: string | null
           wedding_date?: string | null
           wedding_id?: string | null
@@ -1193,6 +1195,7 @@ export type Database = {
           source?: string
           status?: string
           status_changed_at?: string
+          vat_percentage?: number
           venue?: string | null
           wedding_date?: string | null
           wedding_id?: string | null
@@ -1632,6 +1635,7 @@ export type Database = {
           moodboard: string[]
           name: string
           planner_id: string | null
+          planner_notes: string | null
           status: string
           venue: string | null
           wedding_date: string
@@ -1647,6 +1651,7 @@ export type Database = {
           moodboard?: string[]
           name: string
           planner_id?: string | null
+          planner_notes?: string | null
           status?: string
           venue?: string | null
           wedding_date: string
@@ -1661,6 +1666,7 @@ export type Database = {
           moodboard?: string[]
           name?: string
           planner_id?: string | null
+          planner_notes?: string | null
           status?: string
           venue?: string | null
           wedding_date?: string
@@ -1726,6 +1732,7 @@ export type Database = {
           _briefing: Json
           _guests: number
           _name: string
+          _planner_notes?: string
           _venue: string
           _wedding_date: string
         }

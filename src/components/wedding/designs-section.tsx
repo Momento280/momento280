@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   Download,
+  File as FileIcon,
   MessageSquare,
   PenLine,
   PenTool,
@@ -21,7 +22,14 @@ import {
   formatDateTime,
   modificationUsage,
 } from "@/lib/rules";
-import { downloadMedia, removeImages, uploadFile, uploadImage, useSignedUrls } from "@/lib/media";
+import {
+  TOO_LARGE,
+  downloadMedia,
+  mediaFileName,
+  removeImages,
+  uploadFile,
+  useSignedUrls,
+} from "@/lib/media";
 import { emailNotificationsSoon } from "@/lib/notify-emails";
 import { PdfThumbnail, PdfViewer } from "@/components/pdf-viewer";
 import { EmptyState, Field, FileButton, MediaImage, Pill, SimpleSelect } from "@/components/bits";
@@ -52,15 +60,24 @@ function modificationTone(status: string) {
   return "neutral" as const;
 }
 
-/** Illustrator files cannot be shown in the browser: an icon stands in for them. */
-function AiFile({ className }: { className?: string }) {
+/** The file's own name with its extension; designs stored before names were kept get the piece's name. */
+const designFileName = (d: Design) => (d.file_path ? mediaFileName(d.file_path, d.name) : d.name);
+const extensionOf = (name: string) => (name.includes(".") ? (name.split(".").pop() ?? "") : "");
+
+/** Files the browser cannot show (Illustrator, Photoshop, video, ZIP…): an icon stands in for them. */
+function FileTile({ design, className }: { design: Design; className?: string }) {
+  const ext = extensionOf(designFileName(design));
   return (
     <div
       className={`flex flex-col items-center justify-center gap-2 bg-secondary text-muted-foreground ${className ?? ""}`}
-      data-testid="design-ai"
+      data-testid="design-file"
     >
-      <PenTool className="size-10" aria-hidden />
-      <span className="text-xs tracking-widest uppercase">{tr("Illustrator · .ai")}</span>
+      {design.file_type === "ai" ? (
+        <PenTool className="size-10" aria-hidden />
+      ) : (
+        <FileIcon className="size-10" aria-hidden />
+      )}
+      <span className="text-xs tracking-widest uppercase">{ext ? `.${ext}` : tr("Archivo")}</span>
     </div>
   );
 }
@@ -121,8 +138,8 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
                 onClick={() => setOpenId(d.id)}
                 className="group overflow-hidden rounded-xl border bg-card text-left shadow-soft transition-colors hover:border-gold"
               >
-                {d.file_type === "ai" ? (
-                  <AiFile className="aspect-[4/3] w-full" />
+                {d.file_type === "ai" || d.file_type === "file" ? (
+                  <FileTile design={d} className="aspect-[4/3] w-full" />
                 ) : d.file_type === "pdf" ? (
                   <PdfThumbnail
                     path={d.file_path}
@@ -144,6 +161,9 @@ export function DesignsSection({ weddingId, role }: { weddingId: string; role: R
                         {tr("v")}
                         {d.version}
                       </span>
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground" data-testid="design-filename">
+                      {designFileName(d)}
                     </p>
                     <p className="flex items-center gap-1 text-xs text-muted-foreground">
                       <MessageSquare className="size-3" /> {count}{" "}
@@ -206,13 +226,16 @@ function DesignDialog({
   const [text, setText] = useState("");
   const isAdmin = role === "admin";
   const isPdf = design.file_type === "pdf";
-  const isAi = design.file_type === "ai";
+  const isFile = design.file_type === "ai" || design.file_type === "file";
   const { data: urls } = useSignedUrls(isPdf && design.file_path ? [design.file_path] : []);
   const pdfUrl = design.file_path ? urls?.[design.file_path] : undefined;
   const download = () => {
     if (!design.file_path) return;
-    const ext = design.file_path.split(".").pop() ?? (isPdf ? "pdf" : isAi ? "ai" : "jpg");
-    downloadMedia(design.file_path, `${design.name} v${design.version}.${ext}`).catch(() =>
+    const ext = extensionOf(designFileName(design));
+    downloadMedia(
+      design.file_path,
+      `${design.name} v${design.version}${ext ? `.${ext}` : ""}`,
+    ).catch(() =>
       toast.error(tr("No se ha podido descargar el archivo.")),
     );
   };
@@ -270,18 +293,16 @@ function DesignDialog({
             </span>
           </DialogTitle>
           <DialogDescription>
-            {tr("Subido el")} {formatDateTime(design.created_at)}
+            {tr("Subido el")} {formatDateTime(design.created_at)} · {designFileName(design)}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="grid min-w-0 content-start gap-3">
-            {isAi ? (
+            {isFile ? (
               <div className="grid gap-2">
-                <AiFile className="aspect-[4/3] w-full rounded-lg" />
+                <FileTile design={design} className="aspect-[4/3] w-full rounded-lg" />
                 <p className="text-sm text-muted-foreground">
-                  {tr(
-                    "Los archivos de Illustrator no se pueden ver aquí. Descargadlo para abrirlo.",
-                  )}
+                  {tr("Este tipo de archivo no se puede ver aquí. Descargadlo para abrirlo.")}
                 </p>
               </div>
             ) : isPdf ? (
@@ -302,7 +323,7 @@ function DesignDialog({
             {design.file_path && (
               <Button variant="outline" className="justify-self-start" onClick={download}>
                 <Download /> {tr("Descargar")}{" "}
-                {isPdf ? tr("PDF") : isAi ? tr("archivo .ai") : tr("imagen")}
+                {isPdf ? tr("PDF") : isFile ? tr("archivo") : tr("imagen")}
               </Button>
             )}
           </div>
@@ -595,15 +616,13 @@ function UploadDialog({
 }) {
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const save = useMutation({
     mutationFn: async () => {
       if (!file) return;
       const file_type = designFileType(file.name, file.type);
-      if (!file_type) throw new Error("formato");
-      const folder = `weddings/${weddingId}/designs`;
-      // Illustrator files reach the browser without a usable type, so theirs is set from the extension.
-      const file_path =
-        file_type === "ai" ? await uploadFile(folder, file) : await uploadImage(folder, file);
+      setProgress(null);
+      const file_path = await uploadFile(`weddings/${weddingId}/designs`, file, setProgress);
       const { error } = await supabase
         .from("designs")
         .insert({ wedding_id: weddingId, name: name.trim(), file_path, file_type });
@@ -622,10 +641,11 @@ function UploadDialog({
     },
     onError: (e) =>
       toast.error(
-        e.message === "formato"
-          ? tr("Formato no admitido. Sube una imagen, un PDF o un archivo .ai.")
+        e.message === TOO_LARGE
+          ? tr("El archivo es demasiado grande para subirlo.")
           : tr("No se ha podido subir el diseño."),
       ),
+    onSettled: () => setProgress(null),
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -633,7 +653,8 @@ function UploadDialog({
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">{tr("Subir diseño")}</DialogTitle>
           <DialogDescription>
-            {tr("Si ya existe una pieza con el mismo nombre, se guarda como nueva versión.")}
+            {tr("Si ya existe una pieza con el mismo nombre, se guarda como nueva versión.")}{" "}
+            {tr("Se admite cualquier tipo de archivo.")}
           </DialogDescription>
         </DialogHeader>
         <Field label={tr("Pieza")}>
@@ -652,8 +673,9 @@ function UploadDialog({
         </Field>
         <div className="flex items-center gap-3">
           <FileButton
-            label={tr("Elegir imagen, PDF o .ai")}
-            accept=".png,.jpg,.jpeg,.webp,.pdf,.ai,image/png,image/jpeg,image/webp,application/pdf,application/postscript,application/illustrator"
+            label={tr("Elegir archivo")}
+            accept="*/*"
+            disabled={save.isPending}
             onFiles={(f) => setFile(f[0] ?? null)}
           />
           {file && <span className="truncate text-sm text-muted-foreground">{file.name}</span>}
@@ -664,7 +686,11 @@ function UploadDialog({
             disabled={!name.trim() || !file || save.isPending}
             onClick={() => save.mutate()}
           >
-            {tr("Subir")}
+            {!save.isPending
+              ? tr("Subir")
+              : progress === null
+                ? tr("Subiendo…")
+                : tr("Subiendo… {0} %", { 0: Math.round(progress * 100) })}
           </Button>
         </DialogFooter>
       </DialogContent>

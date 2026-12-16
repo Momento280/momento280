@@ -24,7 +24,12 @@ import { PROSPECT_SOURCES, PROSPECT_STATUSES, labelOf } from "@/lib/labels";
 import { budgetPdfName, downloadBudgetPdf } from "@/lib/budget-pdf";
 import { sendProspectBudget } from "@/lib/prospect-budget-email.functions";
 import {
+  VAT_PERCENTAGES,
   budgetTotal,
+  parseVatPercentage,
+  vatAt,
+  vatLabel,
+  vatPercentText,
   dateLocale,
   daysSince,
   formatDate,
@@ -148,6 +153,8 @@ function ProspectView({
     onSuccess: refresh,
     onError: fail,
   });
+  const vatPercentage = Number(prospect.vat_percentage);
+  const totals = vatAt(budgetTotal(items), vatPercentage);
   const [email, setEmail] = useState(prospect.contact_email ?? "");
   const [confirmingSend, setConfirmingSend] = useState(false);
   /** Saves the client's email when it has changed. False when it is not a usable address. */
@@ -276,7 +283,8 @@ function ProspectView({
         title: prospect.contact_name,
         date: prospect.wedding_date,
         items,
-        withVat: false,
+        withVat: true,
+        vatPercentage,
         filename: budgetPdfName(prospect.contact_name),
       }),
     onError: () => toast.error(tr("No se ha podido generar el PDF.")),
@@ -448,14 +456,32 @@ function ProspectView({
 
         <section aria-label={tr("Presupuesto")} className="grid content-start gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-soft">
-            <div>
+            <div className="grid gap-2">
               <h2 className="text-2xl">{tr("Presupuesto")}</h2>
-              <p className="text-sm text-muted-foreground">{tr("Importes sin IVA")}</p>
+              <VatPicker
+                value={vatPercentage}
+                disabled={update.isPending}
+                onChange={(vat_percentage) => update.mutate({ vat_percentage })}
+              />
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-display text-3xl" data-testid="prospect-total">
-                {formatEUR(budgetTotal(items))}
-              </span>
+            <dl
+              className="grid grid-cols-[auto_auto] items-baseline justify-end gap-x-6 gap-y-1 text-sm"
+              data-testid="prospect-totals"
+            >
+              <dt className="text-muted-foreground">{tr("Subtotal")}</dt>
+              <dd className="text-right" data-testid="prospect-subtotal">
+                {formatEUR(totals.subtotal)}
+              </dd>
+              <dt className="text-muted-foreground">{vatLabel(vatPercentage)}</dt>
+              <dd className="text-right" data-testid="prospect-vat">
+                {formatEUR(totals.vat)}
+              </dd>
+              <dt className="font-medium">{tr("Total")}</dt>
+              <dd className="text-right font-display text-3xl" data-testid="prospect-total">
+                {formatEUR(totals.total)}
+              </dd>
+            </dl>
+            <div className="flex w-full flex-wrap items-center justify-end gap-3">
               <Button variant="outline" onClick={() => setImporting(true)}>
                 <FileUp /> {tr("Importar presupuesto")}
               </Button>
@@ -739,5 +765,70 @@ function ConvertDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const OTHER_VAT = "otro";
+
+/** The VAT applied to this prospect's budget: one of the usual percentages or one typed by hand. */
+function VatPicker({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: number;
+  disabled: boolean;
+  onChange: (percentage: number) => void;
+}) {
+  const [custom, setCustom] = useState(!VAT_PERCENTAGES.includes(value));
+  const [text, setText] = useState(vatPercentText(value));
+  const commit = () => {
+    const next = parseVatPercentage(text);
+    if (next === null) {
+      toast.error(tr("Escribe un porcentaje de IVA entre 0 y 100."));
+      setText(vatPercentText(value));
+    } else if (next !== value) onChange(next);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm text-muted-foreground">{tr("IVA aplicable")}</span>
+      <SimpleSelect
+        label={tr("IVA aplicable")}
+        className="h-9 w-44"
+        disabled={disabled}
+        value={custom ? OTHER_VAT : String(value)}
+        onChange={(v) => {
+          if (v === OTHER_VAT) {
+            setCustom(true);
+            setText(vatPercentText(value));
+            return;
+          }
+          setCustom(false);
+          if (Number(v) !== value) onChange(Number(v));
+        }}
+        options={[
+          ...VAT_PERCENTAGES.map((p) => ({
+            value: String(p),
+            label: p === 0 ? tr("0 % (exento)") : `${p} %`,
+          })),
+          { value: OTHER_VAT, label: tr("Otro porcentaje…") },
+        ]}
+      />
+      {custom && (
+        <span className="flex items-center gap-1.5">
+          <Input
+            aria-label={tr("Porcentaje de IVA")}
+            inputMode="decimal"
+            className="h-9 w-20"
+            value={text}
+            disabled={disabled}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          />
+          <span className="text-sm text-muted-foreground">%</span>
+        </span>
+      )}
+    </div>
   );
 }

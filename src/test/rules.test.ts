@@ -313,6 +313,21 @@ describe("budget VAT", () => {
     expect(vatBreakdown(652.5, true)).toEqual({ subtotal: 652.5, vat: 137.03, total: 789.53 });
     expect(vatBreakdown(1000, false)).toEqual({ subtotal: 1000, vat: 0, total: 1000 });
   });
+  it("applies the prospect's own VAT percentage, 21 by default", async () => {
+    const { DEFAULT_VAT_PERCENTAGE, VAT_PERCENTAGES, parseVatPercentage, vatAt } = await import("@/lib/rules");
+    expect(DEFAULT_VAT_PERCENTAGE).toBe(21);
+    expect(VAT_PERCENTAGES).toEqual([21, 10, 4, 0]);
+    expect(vatAt(1000, 21)).toEqual({ subtotal: 1000, vat: 210, total: 1210 });
+    expect(vatAt(1000, 10)).toEqual({ subtotal: 1000, vat: 100, total: 1100 });
+    expect(vatAt(1000, 4)).toEqual({ subtotal: 1000, vat: 40, total: 1040 });
+    expect(vatAt(1000, 0)).toEqual({ subtotal: 1000, vat: 0, total: 1000 });
+    expect(vatAt(652.5, 7.5)).toEqual({ subtotal: 652.5, vat: 48.94, total: 701.44 });
+    expect(parseVatPercentage("7,5")).toBe(7.5);
+    expect(parseVatPercentage("18 %")).toBe(18);
+    expect(parseVatPercentage("101")).toBeNull();
+    expect(parseVatPercentage("-4")).toBeNull();
+    expect(parseVatPercentage("")).toBeNull();
+  });
 });
 
 describe("importing a budget", () => {
@@ -460,7 +475,11 @@ describe("design modifications", () => {
     expect(designFileType("welcome.ai", "")).toBe("ai");
     expect(designFileType("minutas.pdf", "")).toBe("pdf");
     expect(designFileType("foto.jpg", "image/jpeg")).toBe("image");
-    expect(designFileType("notas.docx", "")).toBe(null);
+    expect(designFileType("notas.docx", "")).toBe("file");
+    expect(designFileType("montaje.mp4", "video/mp4")).toBe("file");
+    expect(designFileType("arte.PSD", "image/vnd.adobe.photoshop")).toBe("file");
+    expect(designFileType("lamina.tiff", "image/tiff")).toBe("file");
+    expect(designFileType("sin-extension", "")).toBe("file");
   });
 });
 

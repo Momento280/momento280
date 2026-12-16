@@ -14,6 +14,7 @@ type ProspectForEmail = {
   wedding_date: string | null;
   venue: string | null;
   public_token: string;
+  vat_percentage: number;
 };
 
 /** The budget as the client sees it on the public page: amounts with VAT. Null when it cannot be drawn. */
@@ -29,7 +30,10 @@ async function budgetPdfBytes(
     ]);
     const doc = buildBudgetPdf(
       { jsPDF, autoTable },
-      { title: prospect.contact_name, date: prospect.wedding_date, items, withVat: true },
+      { title: prospect.contact_name, date: prospect.wedding_date, items,
+        withVat: true,
+        vatPercentage: Number(prospect.vat_percentage),
+      },
       payment,
     );
     return new Uint8Array(doc.output("arraybuffer"));

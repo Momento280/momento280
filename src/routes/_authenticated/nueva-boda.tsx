@@ -61,6 +61,7 @@ function NewWeddingPage() {
     languages: "",
     other: "",
   });
+  const [notes, setNotes] = useState("");
   const [references, setReferences] = useState<File[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
 
@@ -85,6 +86,7 @@ function NewWeddingPage() {
           palette: style.palette.trim(),
           pieces,
         },
+        _planner_notes: notes.trim(),
       });
       if (error || !id) throw new Error(error?.message ?? "sin boda");
 
@@ -292,6 +294,18 @@ function NewWeddingPage() {
             accept="image/*,.pdf,.ai,.xlsx,.xls,.csv,.doc,.docx,.txt,.ttf,.otf,.woff,.woff2,.zip"
             files={attachments}
             onChange={setAttachments}
+          />
+        </Card>
+
+        <Card title={tr("Notas o peticiones adicionales")}>
+          <Textarea
+            aria-label={tr("Notas o peticiones adicionales")}
+            rows={5}
+            placeholder={tr(
+              "Escribe aquí cualquier detalle adicional, peticiones especiales o referencias que quieras compartir con el equipo...",
+            )}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
           />
         </Card>
 

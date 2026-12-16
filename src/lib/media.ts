@@ -47,8 +47,49 @@ const CONTENT_TYPES: Record<string, string> = {
   txt: "text/plain",
 };
 
-/** Uploads a document keeping its name readable in the stored path, so it can be shown and downloaded under that name. */
-export async function uploadFile(folder: string, file: File): Promise<string> {
+/** Files from this size up are sent in pieces that resume after a network cut. */
+const RESUMABLE_FROM = 6 * 1024 * 1024;
+/** Thrown by `uploadFile` when storage refuses the file for its size. */
+export const TOO_LARGE = "too-large";
+
+async function uploadInPieces(
+  path: string,
+  file: File,
+  contentType: string,
+  onProgress?: (fraction: number) => void,
+): Promise<void> {
+  const { Upload } = await import("tus-js-client");
+  const token = async () => (await supabase.auth.getSession()).data.session?.access_token ?? "";
+  await new Promise<void>((resolve, reject) => {
+    new Upload(file, {
+      endpoint: `${import.meta.env["VITE_SUPABASE_URL"]}/storage/v1/upload/resumable`,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      headers: { apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] },
+      // A long upload outlives the sign-in token: each request carries the current one. Set only here,
+      // because a header also given in `headers` would be sent twice and refused.
+      onBeforeRequest: async (req) => req.setHeader("authorization", `Bearer ${await token()}`),
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      metadata: { bucketName: BUCKET, objectName: path, contentType, cacheControl: "3600" },
+      chunkSize: RESUMABLE_FROM,
+      onProgress: (sent, total) => onProgress?.(total ? sent / total : 0),
+      onError: (error) => reject(error),
+      onSuccess: () => resolve(),
+    }).start();
+  });
+}
+
+const sizeRefused = (message: string) => /413|maximum size|exceeded the maximum/i.test(message);
+
+/**
+ * Uploads a document keeping its name readable in the stored path, so it can be shown and downloaded
+ * under that name. Any size the bucket allows: large files go up in pieces and report their progress.
+ */
+export async function uploadFile(
+  folder: string,
+  file: File,
+  onProgress?: (fraction: number) => void,
+): Promise<string> {
   const ext = (file.name.includes(".") ? (file.name.split(".").pop() ?? "") : "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
@@ -61,10 +102,18 @@ export async function uploadFile(folder: string, file: File): Promise<string> {
       .replace(/^-+|-+$/g, "")
       .slice(0, 60) || "archivo";
   const path = `${folder}/${crypto.randomUUID()}__${base}${ext ? `.${ext}` : ""}`;
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, file, { contentType: CONTENT_TYPES[ext] ?? file.type });
-  if (error) throw new Error(error.message);
+  const contentType = CONTENT_TYPES[ext] ?? (file.type || "application/octet-stream");
+  if (file.size >= RESUMABLE_FROM) {
+    try {
+      await uploadInPieces(path, file, contentType, onProgress);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      throw new Error(sizeRefused(message) ? TOO_LARGE : message || "upload");
+    }
+    return path;
+  }
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType });
+  if (error) throw new Error(sizeRefused(error.message) ? TOO_LARGE : error.message);
   return path;
 }
 

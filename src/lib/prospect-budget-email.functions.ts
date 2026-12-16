@@ -27,7 +27,7 @@ export const sendProspectBudget = createServerFn({ method: "POST" })
     const [prospect, items, studio] = await Promise.all([
       db
         .from("prospects")
-        .select("id, contact_name, contact_email, wedding_date, venue, public_token, status")
+        .select("id, contact_name, contact_email, wedding_date, venue, public_token, status, vat_percentage")
         .eq("id", data.prospectId)
         .maybeSingle(),
       db

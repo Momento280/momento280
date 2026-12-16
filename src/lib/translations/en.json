@@ -955,5 +955,20 @@
   "Añadir archivos": "Add files",
   "La boda se crea como «Presupuesto solicitado».": "The wedding is created as “Quote requested”.",
   "Creando boda…": "Creating wedding…",
-  "Crear boda y pedir presupuesto": "Create wedding and request quote"
+  "Crear boda y pedir presupuesto": "Create wedding and request quote",
+  "IVA ({0}%)": "VAT ({0}%)",
+  "Escribe un porcentaje de IVA entre 0 y 100.": "Enter a VAT percentage between 0 and 100.",
+  "IVA aplicable": "VAT rate",
+  "0 % (exento)": "0% (exempt)",
+  "Otro porcentaje…": "Other rate…",
+  "Porcentaje de IVA": "VAT percentage",
+  "Notas o peticiones adicionales": "Additional notes or requests",
+  "Escribe aquí cualquier detalle adicional, peticiones especiales o referencias que quieras compartir con el equipo...": "Write here any additional details, special requests or references you'd like to share with the team...",
+  "Archivo": "File",
+  "archivo": "file",
+  "Este tipo de archivo no se puede ver aquí. Descargadlo para abrirlo.": "This file type can't be previewed here. Download it to open it.",
+  "El archivo es demasiado grande para subirlo.": "The file is too large to upload.",
+  "Subiendo…": "Uploading…",
+  "Subiendo… {0} %": "Uploading… {0}%",
+  "Se admite cualquier tipo de archivo.": "Any file type is accepted."
 }

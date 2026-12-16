@@ -351,6 +351,7 @@ export type PublicBudget =
       venue: string | null;
       status: string;
       accepted_at: string | null;
+      vat_percentage: number;
       items: PublicBudgetLine[];
     };
 

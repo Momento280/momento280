@@ -12,6 +12,7 @@ import { PROSPECT_SOURCES, PROSPECT_STATUSES, labelOf } from "@/lib/labels";
 import {
   PROSPECT_FOLLOWUP_DAYS,
   budgetTotal,
+  vatAt,
   conversionRate,
   daysSince,
   formatEUR,
@@ -131,7 +132,9 @@ function ProspectsPage() {
     setReminding(p);
   };
 
-  const totalOf = (id: string) => budgetTotal(items.filter((i) => i.prospect_id === id));
+  /** What the client would pay: the active lines plus the prospect's VAT. */
+  const totalOf = (p: { id: string; vat_percentage: number }) =>
+    vatAt(budgetTotal(items.filter((i) => i.prospect_id === p.id)), Number(p.vat_percentage)).total;
   const rate = conversionRate(prospects);
   const waiting = prospects
     .filter((p) => prospectNeedsFollowup(p))
@@ -324,7 +327,7 @@ function ProspectsPage() {
                   </p>
                 </div>
                 <Pill tone={prospectTone(p.status)}>{labelOf(PROSPECT_STATUSES, p.status)}</Pill>
-                <p className="font-medium sm:text-right">{formatEUR(totalOf(p.id))}</p>
+                <p className="font-medium sm:text-right">{formatEUR(totalOf(p))}</p>
                 <ArrowRight className="size-4 justify-self-end text-muted-foreground" />
               </Link>
               {prospectAwaitingReply(p) && (

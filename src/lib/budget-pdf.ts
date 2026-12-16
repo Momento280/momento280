@@ -1,5 +1,13 @@
 import { PRODUCT_CATEGORIES, labelOf } from "@/lib/labels";
-import { budgetSections, budgetTotal, formatDate, lineTotal, vatBreakdown } from "@/lib/rules";
+import {
+  DEFAULT_VAT_PERCENTAGE,
+  budgetSections,
+  budgetTotal,
+  formatDate,
+  lineTotal,
+  vatAt,
+  vatLabel,
+} from "@/lib/rules";
 import { tr } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -27,6 +35,8 @@ export type BudgetPdfInput = {
   date: string | null;
   items: PdfLine[];
   withVat: boolean;
+  /** VAT percentage when `withVat`; 21 when not given. */
+  vatPercentage?: number;
 };
 
 export type PaymentDetails = { holder: string; iban: string };
@@ -164,11 +174,12 @@ export function buildBudgetPdf(
     rowPageBreak: "avoid",
   });
 
-  const totals = vatBreakdown(budgetTotal(o.items), o.withVat);
+  const percentage = o.withVat ? (o.vatPercentage ?? DEFAULT_VAT_PERCENTAGE) : 0;
+  const totals = vatAt(budgetTotal(o.items), percentage);
   const rows: Cell[][] = o.withVat
     ? [
         [tr("Subtotal"), money(totals.subtotal)],
-        ["IVA (21%)", money(totals.vat)],
+        [vatLabel(percentage), money(totals.vat)],
         [
           { content: tr("Total con IVA"), styles: { fontStyle: "bold", fontSize: 12 } },
           { content: money(totals.total), styles: { fontStyle: "bold", fontSize: 12 } },
