@@ -44,7 +44,8 @@ export function BudgetTab({
     emailNotificationsSoon();
     return qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] });
   };
-  const fail = () => toast.error(tr("No se ha podido guardar el presupuesto."));
+  const fail = (err: Error) =>
+    toast.error(tr("No se ha podido guardar el presupuesto."), { description: err.message });
   const [importing, setImporting] = useState(false);
 
   const setIva = useMutation({

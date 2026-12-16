@@ -239,6 +239,7 @@ import {
   budgetLineFrom,
   cleanGuestDrafts,
   guessBudgetCategory,
+  budgetLineCategory,
   guestRowDoubt,
   parseAmount,
   readBudgetMatrix,
@@ -332,6 +333,13 @@ describe("importing a budget", () => {
     expect(guessBudgetCategory("Señalética del jardín")).toBe("senalizacion");
     expect(guessBudgetCategory("Cartel direccional")).toBe("senalizacion");
     expect(guessBudgetCategory("Transporte")).toBe("otros");
+  });
+  it("places a supplier price line in a budget section, never in a supplier category", () => {
+    expect(budgetLineCategory("impresion", "Minutas A5")).toBe("minutas");
+    expect(budgetLineCategory("carpinteria", "Tablero DM")).toBe("otros");
+    expect(budgetLineCategory("otros", "Welcome metacrilato")).toBe("welcome");
+    expect(budgetLineCategory("meseros", "Numeros")).toBe("meseros");
+    expect(budgetLineCategory(null, "Transporte")).toBe("otros");
   });
   it("builds whole-unit lines and trusts the stated total", () => {
     expect(budgetLineFrom({ concept: "Minutas", quantity: 120, unit_price: 1.5, total: 180 })).toEqual({ concept: "Minutas", category: "minutas", quantity: 120, unit_price: 1.5 });

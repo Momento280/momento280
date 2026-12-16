@@ -3,6 +3,7 @@ import { useState } from "react";
 import { supplierPricesQuery } from "@/lib/queries";
 import { UNIT_LABELS, labelOf } from "@/lib/labels";
 import {
+  budgetLineCategory,
   currentSupplierPrices,
   formatEUR,
   madridDate,
@@ -122,7 +123,7 @@ export function AddLineControls({
                 description: p.description,
                 unit_price: 0,
                 product_id: null,
-                category: p.category,
+                category: budgetLineCategory(p.category, p.product_name),
               });
           }}
           options={productNames.map((p) => ({ value: p.id, label: p.product_name }))}

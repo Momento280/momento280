@@ -937,6 +937,19 @@ export function guessBudgetCategory(concept: string): string {
   );
 }
 
+/** The sections a budget line may sit in; the database refuses any other category. */
+const BUDGET_LINE_CATEGORIES = ["welcome", "seating_plan", "minutas", "meseros", "senalizacion", "otros"];
+
+/**
+ * The category of a new budget line. A supplier price is filed by what is bought (printing, carpentry…),
+ * which is not a budget section, so such a line is placed by the words of its name instead.
+ */
+export function budgetLineCategory(category: string | null, name: string): string {
+  return category && BUDGET_LINE_CATEGORIES.includes(category) && category !== "otros"
+    ? category
+    : guessBudgetCategory(name);
+}
+
 /**
  * One budget line from what a document says. Quantities are whole units: a line with a fractional
  * quantity, or with only a total, becomes one unit at the line's total. Returns null for rows that
