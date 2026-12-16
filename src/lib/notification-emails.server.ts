@@ -21,6 +21,9 @@ const EMAILED_TYPES = [
   "wedding_status",
   "guests_imported",
   "prospect_accepted",
+  "wedding_request",
+  "budget_quantity_changed",
+  "logistics_updated",
 ];
 
 /** Example accounts have made-up addresses: writing to them would only bounce. */

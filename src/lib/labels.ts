@@ -211,3 +211,12 @@ export const INVOICE_STATUSES: Option[] = [
   opt("pagada", "Pagada", "Paid"),
   opt("vencida", "Vencida", "Overdue"),
 ];
+
+export const BRIEFING_STYLES: Option[] = [
+  opt("rustico", "Rústico", "Rustic"),
+  opt("minimalista", "Minimalista", "Minimalist"),
+  opt("clasico", "Clásico", "Classic"),
+  opt("boho", "Boho", "Boho"),
+  opt("industrial", "Industrial", "Industrial"),
+  opt("romantico", "Romántico", "Romantic"),
+];

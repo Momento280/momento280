@@ -123,12 +123,44 @@ export function madridHour(now: Date = new Date()): number {
   return Number(text);
 }
 
-/** Momento280's hourly rate in €, used to pre-fill costs of type "horas". */
+/** Momento280's starting hourly rate in €; the one in use is saved in the cost settings. */
 export const HOUR_RATE = 60;
 
-export function itemCostTotal(costs: { quantity: number; unit_price: number }[]): number {
-  const cents = costs.reduce((sum, c) => sum + Math.round(c.quantity * c.unit_price * 100), 0);
+type CostLike = {
+  quantity: number;
+  unit_price: number;
+  work_hours?: number | null;
+  hour_rate?: number | null;
+};
+
+/** What the estimated work hours of a cost add to it. */
+export function workHoursCost(hours: number, rate: number): number {
+  return Math.round(hours * rate * 100) / 100;
+}
+
+/** A cost is what is bought (quantity × unit price) plus its estimated work hours at the hourly rate. */
+export function itemCostTotal(costs: CostLike[]): number {
+  const cents = costs.reduce(
+    (sum, c) =>
+      sum +
+      Math.round(c.quantity * c.unit_price * 100) +
+      Math.round((c.work_hours ?? 0) * (c.hour_rate ?? 0) * 100),
+    0,
+  );
   return cents / 100;
+}
+
+/** Work hours suggested for a piece type, from the studio's settings; 0 when the type has none. */
+export function defaultWorkHours(category: string | null | undefined, defaults: unknown): number {
+  if (!defaults || typeof defaults !== "object") return 0;
+  const hours = Number((defaults as Record<string, unknown>)[category || "otros"]);
+  return Number.isFinite(hours) && hours > 0 ? hours : 0;
+}
+
+/** A whole quantity of 1 or more typed into a budget line, or null when it is not one. */
+export function lineQuantity(text: string): number | null {
+  const n = Number(text.trim());
+  return Number.isInteger(n) && n >= 1 && n <= 100000 ? n : null;
 }
 
 export function marginEur(pvp: number, cost: number): number {
@@ -158,7 +190,7 @@ export function marginOf(pvp: number, cost: number): Margin {
 }
 
 type MarginItem = { id: string; quantity: number; unit_price: number; rejected?: boolean | null };
-type MarginCost = { budget_item_id: string; quantity: number; unit_price: number };
+type MarginCost = CostLike & { budget_item_id: string };
 
 /**
  * Margin of each group of budget lines (a wedding, a product type…).
@@ -519,7 +551,7 @@ export function notificationTab(type: string): string {
   if (type.startsWith("budget") || type.startsWith("invoice")) return "presupuesto";
   if (type.startsWith("design")) return "disenos";
   if (type.startsWith("seating") || type === "guests_imported") return "seating";
-  if (type === "deadline") return "timeline";
+  if (type === "deadline" || type === "logistics_updated") return "timeline";
   return "resumen";
 }
 
@@ -1155,6 +1187,23 @@ export function currentSupplierPrices<T extends PriceLike>(
     if (!held || (p.valid_from ?? "") > (held.valid_from ?? "")) bySupplier.set(p.supplier_id, p);
   }
   return [...bySupplier.values()].sort((a, b) => a.unit_price - b.unit_price);
+}
+
+/** What a supplier sells today: for each product its latest price already in force, by product name. */
+export function supplierPriceList<T extends PriceLike>(
+  supplierId: string,
+  prices: T[],
+  today: string,
+): T[] {
+  const byProduct = new Map<string, T>();
+  for (const p of prices) {
+    if (p.supplier_id !== supplierId) continue;
+    if (p.valid_from && p.valid_from > today) continue;
+    const key = plain(p.product_name).replace(/\s+/g, " ").trim();
+    const held = byProduct.get(key);
+    if (!held || (p.valid_from ?? "") > (held.valid_from ?? "")) byProduct.set(key, p);
+  }
+  return [...byProduct.values()].sort((a, b) => a.product_name.localeCompare(b.product_name, "es"));
 }
 
 /** Lowest sale price, in whole cents, whose margin over the cost is above MIN_SUGGESTED_MARGIN (so it shows green). */

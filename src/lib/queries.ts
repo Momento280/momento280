@@ -146,7 +146,9 @@ export const marginsQuery = queryOptions({
       supabase
         .from("budget_items")
         .select("id, wedding_id, product_id, category, quantity, unit_price, rejected"),
-      supabase.from("budget_item_costs").select("budget_item_id, quantity, unit_price"),
+      supabase
+        .from("budget_item_costs")
+        .select("budget_item_id, quantity, unit_price, work_hours, hour_rate"),
       supabase.from("products").select("id, category"),
     ]);
     return { items: must(items), costs: must(costs), products: must(products) };
@@ -416,3 +418,39 @@ export const supplierPricesQuery = queryOptions({
         .order("valid_from", { ascending: false }),
     ),
 });
+
+/** Hourly rate and default work hours per piece type. Team only. */
+export const costSettingsQuery = queryOptions({
+  queryKey: ["cost-settings"],
+  queryFn: async () =>
+    maybe<Tables<"cost_settings">>(await supabase.from("cost_settings").select("*").maybeSingle()),
+});
+
+/** Quantities the planner changed in a wedding's budget, newest first. Team only. */
+export const budgetChangesQuery = (weddingId: string) =>
+  queryOptions({
+    queryKey: ["weddings", weddingId, "budget", "changes"],
+    queryFn: async () =>
+      must(
+        await supabase
+          .from("budget_changes")
+          .select("*")
+          .eq("wedding_id", weddingId)
+          .order("created_at", { ascending: false })
+          .limit(30),
+      ),
+  });
+
+/** Transport and set-up details of a wedding. Team and its planner. */
+export const logisticsQuery = (weddingId: string) =>
+  queryOptions({
+    queryKey: ["weddings", weddingId, "logistics"],
+    queryFn: async () =>
+      maybe<Tables<"wedding_logistics">>(
+        await supabase
+          .from("wedding_logistics")
+          .select("*")
+          .eq("wedding_id", weddingId)
+          .maybeSingle(),
+      ),
+  });

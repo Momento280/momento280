@@ -111,12 +111,49 @@ export type Database = {
           },
         ]
       }
+      budget_changes: {
+        Row: {
+          created_at: string
+          description: string
+          id: string
+          user_id: string | null
+          user_name: string | null
+          wedding_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          id?: string
+          user_id?: string | null
+          user_name?: string | null
+          wedding_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          id?: string
+          user_id?: string | null
+          user_name?: string | null
+          wedding_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "budget_changes_wedding_id_fkey"
+            columns: ["wedding_id"]
+            isOneToOne: false
+            referencedRelation: "weddings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       budget_item_costs: {
         Row: {
           budget_item_id: string
           cost_type: string
           created_at: string
           description: string
+          hour_rate: number
           id: string
           notes: string | null
           quantity: number
@@ -124,6 +161,7 @@ export type Database = {
           unit_label: string | null
           unit_price: number
           updated_at: string
+          work_hours: number
         }
         ComputedFields: never
         Insert: {
@@ -131,6 +169,7 @@ export type Database = {
           cost_type: string
           created_at?: string
           description: string
+          hour_rate?: number
           id?: string
           notes?: string | null
           quantity?: number
@@ -138,12 +177,14 @@ export type Database = {
           unit_label?: string | null
           unit_price?: number
           updated_at?: string
+          work_hours?: number
         }
         Update: {
           budget_item_id?: string
           cost_type?: string
           created_at?: string
           description?: string
+          hour_rate?: number
           id?: string
           notes?: string | null
           quantity?: number
@@ -151,6 +192,7 @@ export type Database = {
           unit_label?: string | null
           unit_price?: number
           updated_at?: string
+          work_hours?: number
         }
         Relationships: [
           {
@@ -265,6 +307,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      cost_settings: {
+        Row: {
+          default_hours: NonNullable<Json>
+          hour_rate: number
+          id: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          default_hours?: NonNullable<Json>
+          hour_rate?: number
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          default_hours?: NonNullable<Json>
+          hour_rate?: number
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
       }
       design_comments: {
         Row: {
@@ -1006,6 +1070,7 @@ export type Database = {
           cost_type: string
           created_at: string
           description: string
+          hour_rate: number
           id: string
           notes: string | null
           prospect_item_id: string
@@ -1014,12 +1079,14 @@ export type Database = {
           unit_label: string | null
           unit_price: number
           updated_at: string
+          work_hours: number
         }
         ComputedFields: never
         Insert: {
           cost_type: string
           created_at?: string
           description: string
+          hour_rate?: number
           id?: string
           notes?: string | null
           prospect_item_id: string
@@ -1028,11 +1095,13 @@ export type Database = {
           unit_label?: string | null
           unit_price?: number
           updated_at?: string
+          work_hours?: number
         }
         Update: {
           cost_type?: string
           created_at?: string
           description?: string
+          hour_rate?: number
           id?: string
           notes?: string | null
           prospect_item_id?: string
@@ -1041,6 +1110,7 @@ export type Database = {
           unit_label?: string | null
           unit_price?: number
           updated_at?: string
+          work_hours?: number
         }
         Relationships: [
           {
@@ -1406,6 +1476,48 @@ export type Database = {
           },
         ]
       }
+      wedding_logistics: {
+        Row: {
+          address: string | null
+          notes: string | null
+          pickup_time: string | null
+          setup_date: string | null
+          setup_time: string | null
+          updated_at: string
+          updated_by: string | null
+          wedding_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          notes?: string | null
+          pickup_time?: string | null
+          setup_date?: string | null
+          setup_time?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          wedding_id: string
+        }
+        Update: {
+          address?: string | null
+          notes?: string | null
+          pickup_time?: string | null
+          setup_date?: string | null
+          setup_time?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          wedding_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wedding_logistics_wedding_id_fkey"
+            columns: ["wedding_id"]
+            isOneToOne: true
+            referencedRelation: "weddings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wedding_menus: {
         Row: {
           created_at: string
@@ -1511,6 +1623,7 @@ export type Database = {
       }
       weddings: {
         Row: {
+          briefing: Json | null
           couple_photo_path: string | null
           created_at: string
           guests: number | null
@@ -1520,10 +1633,12 @@ export type Database = {
           name: string
           planner_id: string | null
           status: string
+          venue: string | null
           wedding_date: string
         }
         ComputedFields: never
         Insert: {
+          briefing?: Json | null
           couple_photo_path?: string | null
           created_at?: string
           guests?: number | null
@@ -1533,9 +1648,11 @@ export type Database = {
           name: string
           planner_id?: string | null
           status?: string
+          venue?: string | null
           wedding_date: string
         }
         Update: {
+          briefing?: Json | null
           couple_photo_path?: string | null
           created_at?: string
           guests?: number | null
@@ -1545,6 +1662,7 @@ export type Database = {
           name?: string
           planner_id?: string | null
           status?: string
+          venue?: string | null
           wedding_date?: string
         }
         Relationships: [
@@ -1570,11 +1688,16 @@ export type Database = {
     }
     Functions: {
       accept_prospect_budget: { Args: { p_token: string }; Returns: undefined }
+      add_briefing_files: {
+        Args: { _files: string[]; _moodboard: string[]; _wedding_id: string }
+        Returns: undefined
+      }
       budget_visible: { Args: { _wedding_id: string }; Returns: boolean }
       can_access_media: { Args: { _name: string }; Returns: boolean }
       can_access_wedding: { Args: { _wedding_id: string }; Returns: boolean }
       can_edit_seating: { Args: { _wedding_id: string }; Returns: boolean }
       can_manage_couple_photo: { Args: { _name: string }; Returns: boolean }
+      can_upload_briefing: { Args: { _name: string }; Returns: boolean }
       can_upload_design: { Args: { _name: string }; Returns: boolean }
       convert_prospect_to_wedding: {
         Args: {
@@ -1595,6 +1718,16 @@ export type Database = {
           _iva_included: boolean
           _notes: string
           _wedding_id: string
+        }
+        Returns: string
+      }
+      create_wedding_request: {
+        Args: {
+          _briefing: Json
+          _guests: number
+          _name: string
+          _venue: string
+          _wedding_date: string
         }
         Returns: string
       }
@@ -1682,6 +1815,10 @@ export type Database = {
         Returns: undefined
       }
       seating_locked: { Args: { _wedding_id: string }; Returns: boolean }
+      set_budget_item_quantity: {
+        Args: { _item_id: string; _quantity: number }
+        Returns: undefined
+      }
       set_budget_item_rejected: {
         Args: { _item_id: string; _rejected: boolean }
         Returns: undefined
