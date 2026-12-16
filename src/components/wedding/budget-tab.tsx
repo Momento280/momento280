@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { budgetQuery, productsQuery } from "@/lib/queries";
+import { budgetChangesQuery, budgetQuery, productsQuery } from "@/lib/queries";
 import { BUDGET_STATUSES, labelOf } from "@/lib/labels";
 import { emailNotificationsSoon } from "@/lib/notify-emails";
 import { downloadMedia, mediaFileName } from "@/lib/media";
@@ -26,6 +26,7 @@ export function BudgetTab({
   wedding,
   canEdit,
   canStrike,
+  canChangeQuantity = false,
 }: {
   weddingId: string;
   /** Shown at the top of the downloaded PDF. */
@@ -33,6 +34,8 @@ export function BudgetTab({
   canEdit: boolean;
   /** Planner and couple may strike lines out; the team only sees which ones. */
   canStrike: boolean;
+  /** The wedding's planner may change quantities, never prices or lines. */
+  canChangeQuantity?: boolean;
 }) {
   const qc = useQueryClient();
   const { data } = useQuery(budgetQuery(weddingId));
@@ -113,6 +116,21 @@ export function BudgetTab({
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] }),
     onError: () => toast.error(tr("No se ha podido cambiar la línea.")),
+  });
+  const setQuantity = useMutation({
+    mutationFn: async (p: { id: string; quantity: number }) => {
+      const { error } = await supabase.rpc("set_budget_item_quantity", {
+        _item_id: p.id,
+        _quantity: p.quantity,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      toast.success(tr("Cantidad actualizada. Hemos avisado al equipo de Momento280."));
+      emailNotificationsSoon();
+    },
+    onError: () => toast.error(tr("No se ha podido cambiar la cantidad.")),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["weddings", weddingId, "budget"] }),
   });
   const pdf = useMutation({
     mutationFn: async () => {
@@ -234,6 +252,13 @@ export function BudgetTab({
           )}
         </p>
       )}
+      {canChangeQuantity && items.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {tr(
+            "Podéis cambiar la cantidad de cada línea: el total se recalcula al momento y avisamos al equipo.",
+          )}
+        </p>
+      )}
       {canEdit && items.some((i) => i.rejected) && (
         <p className="text-sm text-muted-foreground">
           {tr(
@@ -259,6 +284,9 @@ export function BudgetTab({
           onReorder={(ids) => reorder.mutate(ids)}
           {...(canStrike
             ? { onStrike: (id: string, rejected: boolean) => strike.mutate({ id, rejected }) }
+            : {})}
+          {...(canChangeQuantity
+            ? { onQuantity: (id: string, quantity: number) => setQuantity.mutate({ id, quantity }) }
             : {})}
         />
       )}
@@ -310,6 +338,7 @@ export function BudgetTab({
           )}
         </div>
       )}
+      {canEdit && <QuantityHistory weddingId={weddingId} />}
       <InvoicesSection
         weddingId={weddingId}
         weddingName={wedding.name}
@@ -327,5 +356,26 @@ export function BudgetTab({
         />
       )}
     </div>
+  );
+}
+
+/** Quantities the planner changed, for the team. */
+function QuantityHistory({ weddingId }: { weddingId: string }) {
+  const { data = [] } = useQuery(budgetChangesQuery(weddingId));
+  if (data.length === 0) return null;
+  return (
+    <section className="rounded-xl border bg-card p-4 shadow-soft" data-testid="quantity-history">
+      <h3 className="mb-1 text-xl">{tr("Cambios de cantidad de la planner")}</h3>
+      <ul className="grid divide-y text-sm">
+        {data.map((c) => (
+          <li key={c.id} className="grid gap-0.5 py-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
+            <span className="min-w-0">{c.description}</span>
+            <span className="text-muted-foreground">
+              {c.user_name ?? tr("Planner")} · {formatDateTime(c.created_at)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

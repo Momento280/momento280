@@ -17,7 +17,9 @@ import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authentic
 import { Route as AuthenticatedInicioRouteImport } from './routes/_authenticated/inicio'
 import { Route as AuthenticatedMiBodaRouteImport } from './routes/_authenticated/mi-boda'
 import { Route as AuthenticatedMisBodasRouteImport } from './routes/_authenticated/mis-bodas'
+import { Route as AuthenticatedNuevaBodaRouteImport } from './routes/_authenticated/nueva-boda'
 import { Route as PresupuestoTokenRouteImport } from './routes/presupuesto.$token'
+import { Route as AuthenticatedAdminAjustesRouteImport } from './routes/_authenticated/_admin/ajustes'
 import { Route as AuthenticatedAdminCalendarioRouteImport } from './routes/_authenticated/_admin/calendario'
 import { Route as AuthenticatedAdminCatalogoRouteImport } from './routes/_authenticated/_admin/catalogo'
 import { Route as AuthenticatedAdminPlantillasRouteImport } from './routes/_authenticated/_admin/plantillas'
@@ -75,11 +77,22 @@ const AuthenticatedMisBodasRoute = AuthenticatedMisBodasRouteImport.update({
   path: '/mis-bodas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedNuevaBodaRoute = AuthenticatedNuevaBodaRouteImport.update({
+  id: '/nueva-boda',
+  path: '/nueva-boda',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const PresupuestoTokenRoute = PresupuestoTokenRouteImport.update({
   id: '/presupuesto/$token',
   path: '/presupuesto/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminAjustesRoute =
+  AuthenticatedAdminAjustesRouteImport.update({
+    id: '/ajustes',
+    path: '/ajustes',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminCalendarioRoute =
   AuthenticatedAdminCalendarioRouteImport.update({
     id: '/calendario',
@@ -194,7 +207,9 @@ export interface FileRoutesByFullPath {
   '/inicio': typeof AuthenticatedInicioRoute
   '/mi-boda': typeof AuthenticatedMiBodaRoute
   '/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/nueva-boda': typeof AuthenticatedNuevaBodaRoute
   '/presupuesto/$token': typeof PresupuestoTokenRoute
+  '/ajustes': typeof AuthenticatedAdminAjustesRoute
   '/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
@@ -221,7 +236,9 @@ export interface FileRoutesByTo {
   '/inicio': typeof AuthenticatedInicioRoute
   '/mi-boda': typeof AuthenticatedMiBodaRoute
   '/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/nueva-boda': typeof AuthenticatedNuevaBodaRoute
   '/presupuesto/$token': typeof PresupuestoTokenRoute
+  '/ajustes': typeof AuthenticatedAdminAjustesRoute
   '/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/plantillas': typeof AuthenticatedAdminPlantillasRoute
@@ -251,7 +268,9 @@ export interface FileRoutesById {
   '/_authenticated/inicio': typeof AuthenticatedInicioRoute
   '/_authenticated/mi-boda': typeof AuthenticatedMiBodaRoute
   '/_authenticated/mis-bodas': typeof AuthenticatedMisBodasRoute
+  '/_authenticated/nueva-boda': typeof AuthenticatedNuevaBodaRoute
   '/presupuesto/$token': typeof PresupuestoTokenRoute
+  '/_authenticated/_admin/ajustes': typeof AuthenticatedAdminAjustesRoute
   '/_authenticated/_admin/calendario': typeof AuthenticatedAdminCalendarioRoute
   '/_authenticated/_admin/catalogo': typeof AuthenticatedAdminCatalogoRoute
   '/_authenticated/_admin/plantillas': typeof AuthenticatedAdminPlantillasRoute
@@ -280,7 +299,9 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/mi-boda'
     | '/mis-bodas'
+    | '/nueva-boda'
     | '/presupuesto/$token'
+    | '/ajustes'
     | '/calendario'
     | '/catalogo'
     | '/plantillas'
@@ -307,7 +328,9 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/mi-boda'
     | '/mis-bodas'
+    | '/nueva-boda'
     | '/presupuesto/$token'
+    | '/ajustes'
     | '/calendario'
     | '/catalogo'
     | '/plantillas'
@@ -336,7 +359,9 @@ export interface FileRouteTypes {
     | '/_authenticated/inicio'
     | '/_authenticated/mi-boda'
     | '/_authenticated/mis-bodas'
+    | '/_authenticated/nueva-boda'
     | '/presupuesto/$token'
+    | '/_authenticated/_admin/ajustes'
     | '/_authenticated/_admin/calendario'
     | '/_authenticated/_admin/catalogo'
     | '/_authenticated/_admin/plantillas'
@@ -428,12 +453,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMisBodasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/nueva-boda': {
+      id: '/_authenticated/nueva-boda'
+      path: '/nueva-boda'
+      fullPath: '/nueva-boda'
+      preLoaderRoute: typeof AuthenticatedNuevaBodaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/presupuesto/$token': {
       id: '/presupuesto/$token'
       path: '/presupuesto/$token'
       fullPath: '/presupuesto/$token'
       preLoaderRoute: typeof PresupuestoTokenRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/_admin/ajustes': {
+      id: '/_authenticated/_admin/ajustes'
+      path: '/ajustes'
+      fullPath: '/ajustes'
+      preLoaderRoute: typeof AuthenticatedAdminAjustesRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/_admin/calendario': {
       id: '/_authenticated/_admin/calendario'
@@ -565,6 +604,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteRouteChildren {
+  AuthenticatedAdminAjustesRoute: typeof AuthenticatedAdminAjustesRoute
   AuthenticatedAdminCalendarioRoute: typeof AuthenticatedAdminCalendarioRoute
   AuthenticatedAdminCatalogoRoute: typeof AuthenticatedAdminCatalogoRoute
   AuthenticatedAdminPlantillasRoute: typeof AuthenticatedAdminPlantillasRoute
@@ -581,6 +621,7 @@ interface AuthenticatedAdminRouteRouteChildren {
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
   {
+    AuthenticatedAdminAjustesRoute: AuthenticatedAdminAjustesRoute,
     AuthenticatedAdminCalendarioRoute: AuthenticatedAdminCalendarioRoute,
     AuthenticatedAdminCatalogoRoute: AuthenticatedAdminCatalogoRoute,
     AuthenticatedAdminPlantillasRoute: AuthenticatedAdminPlantillasRoute,
@@ -608,6 +649,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInicioRoute: typeof AuthenticatedInicioRoute
   AuthenticatedMiBodaRoute: typeof AuthenticatedMiBodaRoute
   AuthenticatedMisBodasRoute: typeof AuthenticatedMisBodasRoute
+  AuthenticatedNuevaBodaRoute: typeof AuthenticatedNuevaBodaRoute
   AuthenticatedBodasBodaIdRoute: typeof AuthenticatedBodasBodaIdRoute
 }
 
@@ -616,6 +658,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInicioRoute: AuthenticatedInicioRoute,
   AuthenticatedMiBodaRoute: AuthenticatedMiBodaRoute,
   AuthenticatedMisBodasRoute: AuthenticatedMisBodasRoute,
+  AuthenticatedNuevaBodaRoute: AuthenticatedNuevaBodaRoute,
   AuthenticatedBodasBodaIdRoute: AuthenticatedBodasBodaIdRoute,
 }
 

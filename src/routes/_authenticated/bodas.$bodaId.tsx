@@ -18,6 +18,7 @@ import { daysUntil, deletionConfirmed, formatDate } from "@/lib/rules";
 import { listFolder, removeImages } from "@/lib/media";
 import { Field, Pill, SimpleSelect } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { BriefingCard } from "@/components/wedding/briefing-card";
 import { BudgetTab } from "@/components/wedding/budget-tab";
 import { CouplePhotoEditor } from "@/components/wedding/couple-photo";
 import { WeddingCover } from "@/components/wedding/wedding-cover";
@@ -137,7 +138,7 @@ function WeddingPage() {
           </TabsList>
         </div>
         <TabsContent value="resumen" className="mt-6">
-          <Summary wedding={wedding} isAdmin={isAdmin} />
+          <Summary wedding={wedding} isAdmin={isAdmin} isStaff={me.role !== "cliente"} />
         </TabsContent>
         <TabsContent value="presupuesto" className="mt-6">
           <BudgetTab
@@ -145,6 +146,7 @@ function WeddingPage() {
             wedding={wedding}
             canEdit={isAdmin}
             canStrike={me.role === "planner"}
+            canChangeQuantity={me.role === "planner"}
           />
         </TabsContent>
         {isAdmin && (
@@ -174,6 +176,7 @@ function WeddingPage() {
             weddingId={wedding.id}
             weddingDate={wedding.wedding_date}
             canEdit={isAdmin}
+            showLogistics
           />
         </TabsContent>
       </Tabs>
@@ -181,7 +184,15 @@ function WeddingPage() {
   );
 }
 
-function Summary({ wedding, isAdmin }: { wedding: Wedding; isAdmin: boolean }) {
+function Summary({
+  wedding,
+  isAdmin,
+  isStaff,
+}: {
+  wedding: Wedding;
+  isAdmin: boolean;
+  isStaff: boolean;
+}) {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="grid content-start gap-6">
@@ -189,6 +200,7 @@ function Summary({ wedding, isAdmin }: { wedding: Wedding; isAdmin: boolean }) {
           <h2 className="mb-5 text-2xl">{tr("Estado del proyecto")}</h2>
           <StatusSteps status={wedding.status} />
         </section>
+        {isStaff && <BriefingCard wedding={wedding} />}
         <UpcomingAppointments weddingId={wedding.id} showEmpty={isAdmin} />
         <section className="rounded-xl border bg-card p-5 shadow-soft">
           <h2 className="mb-4 text-2xl">{tr("Moodboard")}</h2>

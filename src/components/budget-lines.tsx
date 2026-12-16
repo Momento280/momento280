@@ -17,7 +17,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatEUR, lineTotal } from "@/lib/rules";
+import { formatEUR, lineQuantity, lineTotal } from "@/lib/rules";
 import { cn } from "@/lib/utils";
 import { Pill } from "@/components/bits";
 import { Button } from "@/components/ui/button";
@@ -48,10 +48,20 @@ type Props = {
   onReorder?: (ids: string[]) => void;
   /** Planner and couple strike lines out or bring them back. */
   onStrike?: (id: string, rejected: boolean) => void;
+  /** The planner changes how many units of a line she wants, nothing else. */
+  onQuantity?: (id: string, quantity: number) => void;
 };
 
 /** Budget lines in their saved order: draggable for the team, strikeable for planner and couple. */
-export function BudgetLines({ items, editable, onUpdate, onRemove, onReorder, onStrike }: Props) {
+export function BudgetLines({
+  items,
+  editable,
+  onUpdate,
+  onRemove,
+  onReorder,
+  onStrike,
+  onQuantity,
+}: Props) {
   // The order shown right after a drop, until the saved order comes back.
   const [dropped, setDropped] = useState<string[] | null>(null);
   useEffect(() => setDropped(null), [items]);
@@ -93,7 +103,23 @@ export function BudgetLines({ items, editable, onUpdate, onRemove, onReorder, on
               )}
               {i.rejected && <Pill className="mt-1.5">{tr("Descartada · no suma")}</Pill>}
             </div>
-            <p className="text-sm text-muted-foreground">× {i.quantity}</p>
+            {onQuantity ? (
+              <Input
+                key={i.quantity}
+                aria-label={tr("Cantidad de {0}", { 0: i.name })}
+                type="number"
+                min={1}
+                step={1}
+                defaultValue={i.quantity}
+                onBlur={(e) => {
+                  const quantity = lineQuantity(e.target.value);
+                  if (quantity === null) e.target.value = String(i.quantity);
+                  else if (quantity !== i.quantity) onQuantity(i.id, quantity);
+                }}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">× {i.quantity}</p>
+            )}
             <p className="text-sm text-muted-foreground">{formatEUR(i.unit_price)}</p>
             <p className={cn("font-medium sm:text-right", i.rejected && "line-through")}>
               {formatEUR(lineTotal(i))}

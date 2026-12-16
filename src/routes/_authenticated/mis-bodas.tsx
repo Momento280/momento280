@@ -1,15 +1,16 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CalendarHeart } from "lucide-react";
+import { ArrowRight, CalendarHeart, Plus } from "lucide-react";
 import { format } from "date-fns";
 import { useRef, useState } from "react";
-import { weddingsQuery, type Wedding } from "@/lib/queries";
+import { meQuery, weddingsQuery, type Wedding } from "@/lib/queries";
 import { isPdfPath } from "@/lib/media";
 import { WEDDING_STATUSES, labelOf } from "@/lib/labels";
 import { dateLocale, daysUntil, formatDate, localDay, sortByNearestDate } from "@/lib/rules";
 import { cn } from "@/lib/utils";
 import { EmptyState, MediaImage, PageHeader, Pill } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { getLang, tr } from "@/lib/i18n";
 
@@ -31,6 +32,7 @@ const WEDDING_DAY =
 
 function MyWeddings() {
   const { data } = useSuspenseQuery(weddingsQuery);
+  const { data: me } = useSuspenseQuery(meQuery);
   const weddings = sortByNearestDate(data);
   const cards = useRef(new Map<string, HTMLElement>());
   /** The day picked in the calendar; its weddings are highlighted. */
@@ -44,11 +46,19 @@ function MyWeddings() {
 
   return (
     <div>
-      <PageHeader eyebrow={tr("Wedding planner")} title={tr("Mis bodas")} />
+      <PageHeader eyebrow={tr("Wedding planner")} title={tr("Mis bodas")}>
+        {me?.role === "planner" && (
+          <Button asChild variant="gold">
+            <Link to="/nueva-boda">
+              <Plus /> {tr("Nueva boda")}
+            </Link>
+          </Button>
+        )}
+      </PageHeader>
       {weddings.length === 0 ? (
         <EmptyState
           title={tr("Aún no tienes bodas asignadas")}
-          hint={tr("Cuando el equipo te asigne una boda aparecerá aquí.")}
+          hint={tr("Crea tu primera boda con «Nueva boda» o espera a que el equipo te asigne una.")}
         />
       ) : (
         <>

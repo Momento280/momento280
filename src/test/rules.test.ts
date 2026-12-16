@@ -666,3 +666,74 @@ describe("automatic follow-up of a sent budget", () => {
     expect(whatsappLink(null)).toBeNull();
   });
 });
+
+import { defaultWorkHours, lineQuantity, supplierPriceList, workHoursCost } from "@/lib/rules";
+import { briefingPieces, readBriefing } from "@/lib/briefing";
+
+describe("estimated work hours", () => {
+  it("adds the hours at the hourly rate to what a cost line buys", () => {
+    expect(workHoursCost(4, 60)).toBe(240);
+    expect(itemCostTotal([{ quantity: 2, unit_price: 50, work_hours: 4, hour_rate: 60 }])).toBe(340);
+    expect(itemCostTotal([{ quantity: 2, unit_price: 50 }])).toBe(100);
+  });
+
+  it("suggests the hours of the piece type: welcome sign 4 h, seating plan 6 h, minutas 3 h", () => {
+    const defaults = { welcome: 4, seating_plan: 6, minutas: 3 };
+    expect(defaultWorkHours("welcome", defaults)).toBe(4);
+    expect(defaultWorkHours("seating_plan", defaults)).toBe(6);
+    expect(defaultWorkHours("minutas", defaults)).toBe(3);
+    expect(defaultWorkHours("meseros", defaults)).toBe(0);
+    expect(defaultWorkHours(null, null)).toBe(0);
+  });
+
+  it("counts the hours in the margin of a wedding", () => {
+    const margins = marginsByGroup(
+      [{ id: "a", quantity: 1, unit_price: 1000 }],
+      [{ budget_item_id: "a", quantity: 1, unit_price: 100, work_hours: 5, hour_rate: 60 }],
+      () => "w",
+    );
+    expect(margins.get("w")?.cost).toBe(400);
+  });
+});
+
+describe("supplier prices for a cost", () => {
+  const price = (id: string, supplier_id: string, product_name: string, unit_price: number, valid_from: string | null) =>
+    ({ id, supplier_id, product_name, unit_price, valid_from });
+  it("lists only the chosen supplier's products, each with its latest price in force", () => {
+    const prices = [
+      price("1", "s1", "Metacrilato 3mm", 20, "2026-01-01"),
+      price("2", "s1", "metacrilato 3MM", 25, "2026-06-01"),
+      price("3", "s1", "Metacrilato 3mm", 30, "2027-01-01"),
+      price("4", "s1", "Base de pino", 12, null),
+      price("5", "s2", "Lona", 40, null),
+    ];
+    expect(supplierPriceList("s1", prices, "2026-12-16").map((p) => p.id)).toEqual(["4", "2"]);
+    expect(supplierPriceList("s3", prices, "2026-12-16")).toEqual([]);
+  });
+});
+
+describe("planner quantity", () => {
+  it("accepts only whole quantities of 1 or more", () => {
+    expect(lineQuantity("3")).toBe(3);
+    expect(lineQuantity("0")).toBeNull();
+    expect(lineQuantity("2.5")).toBeNull();
+    expect(lineQuantity("abc")).toBeNull();
+  });
+});
+
+describe("planner briefing", () => {
+  it("lists only the pieces ticked, with their details", () => {
+    const b = readBriefing({
+      style: "boho",
+      pieces: { welcome: { measures: "60x90", support: "caballete" }, bar: {}, minutas: { guests: "120", languages: "" } },
+      files: ["weddings/x/briefing/a__logo.pdf", 3],
+    });
+    expect(b?.files).toEqual(["weddings/x/briefing/a__logo.pdf"]);
+    expect(briefingPieces(b!)).toEqual([
+      { name: "Welcome sign", detail: "Medidas: 60x90 · Soporte: caballete" },
+      { name: "Minutas", detail: "Invitados: 120" },
+      { name: "Cartel barra libre / bar", detail: "" },
+    ]);
+    expect(readBriefing(null)).toBeNull();
+  });
+});

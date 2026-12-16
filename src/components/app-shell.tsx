@@ -9,6 +9,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Settings,
   Target,
   TrendingUp,
   Truck,
@@ -66,6 +67,9 @@ function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
       <Link to="/plantillas" {...props}>
         <Mail className="size-4" /> {tr("Plantillas de email")}
+      </Link>
+      <Link to="/ajustes" {...props}>
+        <Settings className="size-4" /> {tr("Ajustes")}
       </Link>
     </nav>
   );

@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { milestonesQuery } from "@/lib/queries";
 import { daysUntil, formatDate } from "@/lib/rules";
 import { Pill } from "@/components/bits";
+import { LogisticsCard } from "@/components/wedding/logistics-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -15,10 +16,13 @@ export function TimelineSection({
   weddingId,
   weddingDate,
   canEdit,
+  showLogistics = false,
 }: {
   weddingId: string;
   weddingDate: string;
   canEdit: boolean;
+  /** Transport and set-up details: the team and the planner fill them in; couples do not see them. */
+  showLogistics?: boolean;
 }) {
   const qc = useQueryClient();
   const { data = [] } = useQuery(milestonesQuery(weddingId));
@@ -60,6 +64,7 @@ export function TimelineSection({
 
   return (
     <div className="grid gap-5">
+      {showLogistics && <LogisticsCard weddingId={weddingId} />}
       <ol className="relative ml-3 grid gap-6 border-l border-border pl-7">
         {data.map((m) => {
           const left = daysUntil(m.due_date);
