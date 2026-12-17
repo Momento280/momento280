@@ -18,6 +18,22 @@ export function demoSessionActive(startedAt: number, now: number): boolean {
 const isRole = (v: unknown): v is DemoRole => DEMO_ROLES.includes(v as DemoRole);
 
 let cached: Session | null | undefined;
+/** Set when a visit ran out with its screens still open: they stay cut off until the page reloads. */
+let expired = false;
+let expiry: ReturnType<typeof setTimeout> | undefined;
+
+/** True from the moment a demo visit times out until the page has gone back to the login. */
+export function demoExpired(): boolean {
+  return expired;
+}
+
+/** Ends the visit on time even when nobody touches the page. */
+function watch(session: Session | null) {
+  clearTimeout(expiry);
+  if (!session || typeof window === "undefined") return;
+  const left = session.startedAt + DEMO_SESSION_HOURS * 3_600_000 - Date.now();
+  expiry = setTimeout(() => void stored(), Math.max(0, left) + 50);
+}
 const listeners = new Set<() => void>();
 const resets = new Set<() => void>();
 
@@ -30,16 +46,23 @@ function stored(): Session | null {
       const v = raw ? (JSON.parse(raw) as Partial<Session>) : null;
       if (v && typeof v.startedAt === "number" && isRole(v.role))
         cached = { startedAt: v.startedAt, role: v.role };
+      watch(cached);
     } catch {
       // No storage (private mode): there is simply no demo visit to resume.
     }
   }
-  if (cached && !demoSessionActive(cached.startedAt, Date.now())) end();
+  if (cached && !demoSessionActive(cached.startedAt, Date.now())) {
+    // The open demo screens must not carry on against the real data: cut them off and leave.
+    expired = true;
+    end();
+    window.location.replace("/auth");
+  }
   return cached;
 }
 
 function write(session: Session | null) {
   cached = session;
+  watch(session);
   try {
     if (session) window.localStorage.setItem(KEY, JSON.stringify(session));
     else window.localStorage.removeItem(KEY);

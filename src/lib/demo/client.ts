@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { FKS, newRow, type Row } from "./schema";
+import { FKS, PRIMARY_KEYS, newRow, type Row } from "./schema";
 import { DEMO_FILES, DEMO_USERS, seedDemo } from "./seed";
 import { demoRole, demoStartedAt, exitDemo, onDemoReset } from "./mode";
 
@@ -43,9 +43,55 @@ function save() {
   }, 50);
 }
 
+/* Files added during the visit are kept in the browser too, so they are still there after a reload. */
+const FILES_DB = "momento280-demo-files";
+function fileStore(mode: IDBTransactionMode): Promise<IDBObjectStore | null> {
+  return new Promise((resolve) => {
+    try {
+      const open = indexedDB.open(FILES_DB, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("files");
+      open.onsuccess = () => resolve(open.result.transaction("files", mode).objectStore("files"));
+      open.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+const settled = (req: IDBRequest) =>
+  new Promise<void>((resolve) => {
+    req.onsuccess = () => resolve();
+    req.onerror = () => resolve();
+  });
+async function keepFile(path: string, body: Blob | null) {
+  const store = await fileStore("readwrite");
+  if (store) await settled(body ? store.put(body, path) : store.delete(path));
+}
+let restoring: Promise<void> | null = null;
+/** Brings back the files of this visit once per page load. */
+function restoreFiles(): Promise<void> {
+  restoring ??= (async () => {
+    const store = await fileStore("readonly");
+    if (!store) return;
+    await new Promise<void>((resolve) => {
+      const cursor = store.openCursor();
+      cursor.onerror = () => resolve();
+      cursor.onsuccess = () => {
+        const c = cursor.result;
+        if (!c) return resolve();
+        const path = String(c.key);
+        if (!uploads[path] && c.value instanceof Blob) uploads[path] = URL.createObjectURL(c.value);
+        c.continue();
+      };
+    });
+  })();
+  return restoring;
+}
+
 onDemoReset(() => {
   clearTimeout(saving);
   db = null;
+  restoring = null;
+  void fileStore("readwrite").then((store) => store?.clear());
   for (const [path, url] of Object.entries(uploads)) {
     URL.revokeObjectURL(url);
     delete uploads[path];
@@ -496,7 +542,9 @@ class Query implements PromiseLike<Result> {
   upsert(values: any, options?: { onConflict?: string }) {
     this.op = "upsert";
     this.payload = values;
-    this.conflict = (options?.onConflict ?? "id").split(",").map((c) => c.trim());
+    this.conflict = options?.onConflict
+      ? options.onConflict.split(",").map((c) => c.trim())
+      : (PRIMARY_KEYS[this.table] ?? ["id"]);
     return this;
   }
   private where(col: string, op: string, wanted: unknown) {
@@ -588,7 +636,9 @@ class Query implements PromiseLike<Result> {
     } else if (this.op === "upsert") {
       const list = Array.isArray(this.payload) ? this.payload : [this.payload];
       found = list.map((v: Row) => {
-        const existing = rows(this.table).find((r) => this.conflict.every((c) => same(r[c], v[c])));
+        const existing = rows(this.table).find((r) =>
+          this.conflict.every((c) => v[c] != null && same(r[c], v[c])),
+        );
         if (!existing) return insertRow(this.table, v);
         updateRow(this.table, existing, v);
         return existing;
@@ -1075,27 +1125,33 @@ function storageBucket() {
   const url = (path: string) => uploads[path] ?? DEMO_FILES[path] ?? "";
   const known = () => [...Object.keys(DEMO_FILES), ...Object.keys(uploads)];
   return {
-    createSignedUrls: async (paths: string[]) => ({
+    createSignedUrls: async (paths: string[]) => (await restoreFiles(), {
       data: paths.map((path) => ({ path, signedUrl: url(path), error: null })),
       error: null,
     }),
     createSignedUrl: async (path: string) =>
-      url(path)
+      (await restoreFiles(), url(path))
         ? { data: { signedUrl: url(path) }, error: null }
         : { data: null, error: { message: "Archivo de ejemplo sin contenido" } },
     upload: async (path: string, body: Blob) => {
       uploads[path] = URL.createObjectURL(body);
+      await keepFile(path, body);
       return { data: { path }, error: null };
     },
     copy: async (from: string, to: string) => {
+      await restoreFiles();
       if (url(from)) uploads[to] = url(from);
       return { data: { path: to }, error: null };
     },
     remove: async (paths: string[]) => {
-      for (const p of paths) delete uploads[p];
+      for (const p of paths) {
+        delete uploads[p];
+        await keepFile(p, null);
+      }
       return { data: [], error: null };
     },
     list: async (folder: string) => {
+      await restoreFiles();
       const names = new Map<string, boolean>();
       for (const p of known()) {
         if (!p.startsWith(`${folder}/`)) continue;

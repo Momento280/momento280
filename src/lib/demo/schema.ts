@@ -176,6 +176,16 @@ export const DEFAULTS: Record<string, () => Row> = {
   }),
 };
 
+/** Tables whose rows are not identified by `id`. */
+export const PRIMARY_KEYS: Record<string, string[]> = {
+  budgets: ["wedding_id"],
+  wedding_billing: ["wedding_id"],
+  wedding_logistics: ["wedding_id"],
+  wedding_notes: ["wedding_id"],
+  wedding_clients: ["wedding_id", "user_id"],
+  invoice_counters: ["year"],
+};
+
 export type ForeignKey = {
   from: string;
   col: string;

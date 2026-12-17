@@ -87,6 +87,21 @@ describe("demo points of view", () => {
     expect((await demo.from("budget_items").select("*")).data).toEqual([]);
   });
 
+  it("saves one wedding's notes without touching another's", async () => {
+    await demo
+      .from("wedding_notes")
+      .upsert({ wedding_id: DEMO_WEDDINGS.carlaPau, notes: "Nota nueva" });
+    const notes = (await demo.from("wedding_notes").select("*")).data as {
+      wedding_id: string;
+      notes: string;
+    }[];
+    expect(notes).toHaveLength(3);
+    expect(notes.find((n) => n.wedding_id === DEMO_WEDDINGS.carlaPau)?.notes).toBe("Nota nueva");
+    expect(notes.find((n) => n.wedding_id === DEMO_WEDDINGS.lauraMarc)?.notes).toContain(
+      "Pareja muy detallista",
+    );
+  });
+
   it("forgets what was changed when the demo ends", async () => {
     await demo.from("weddings").delete().eq("id", DEMO_WEDDINGS.martaJordi);
     expect(await names("weddings")).toHaveLength(2);
