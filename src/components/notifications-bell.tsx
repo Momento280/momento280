@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { meQuery, notificationsQuery, type Role } from "@/lib/queries";
 import { formatDateTime, notificationTab } from "@/lib/rules";
 import { Button } from "@/components/ui/button";

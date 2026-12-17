@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import {
   BUDGET_FILE_ACCEPT,
   budgetFileKind,
@@ -12,6 +12,8 @@ import {
   readBudgetSheet,
 } from "@/lib/budget-files";
 import { readBudgetDocument } from "@/lib/budget-import.functions";
+import { isDemo } from "@/lib/demo/mode";
+
 import { PRODUCT_CATEGORIES } from "@/lib/labels";
 import { removeImages, uploadFile } from "@/lib/media";
 import { budgetTotal, formatEUR, parseAmount } from "@/lib/rules";
@@ -71,6 +73,7 @@ export function ImportBudgetDialog({
       if (!kind) throw new Error("formato");
       setFile(picked);
       if (kind === "sheet") return { id, lines: await readBudgetSheet(picked) };
+      if (isDemo()) throw new Error("demo");
       const result = await readDocument({
         data: kind === "pdf" ? await readBudgetPdf(picked) : await readBudgetImage(picked),
       });
@@ -96,8 +99,10 @@ export function ImportBudgetDialog({
     onError: (e) => {
       setFile(null);
       toast.error(
-        e.message === "formato"
-          ? tr("Formato no admitido. Sube un PDF, una imagen (JPG o PNG) o un Excel/CSV.")
+        e.message === "demo"
+          ? tr("En modo demo no se leen fotos ni PDF: prueba con un Excel o un CSV.")
+          : e.message === "formato"
+            ? tr("Formato no admitido. Sube un PDF, una imagen (JPG o PNG) o un Excel/CSV.")
           : e.message === "lectura"
             ? tr(
                 "No se ha podido leer el documento. Prueba con un archivo más nítido o con el Excel.",

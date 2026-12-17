@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Tables } from "@/integrations/supabase/types";
 import { isLang, type Lang } from "@/lib/i18n";
 

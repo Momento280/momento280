@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Download, FilePlus2, Send, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { invoicesQuery, studioSettingsQuery, weddingBillingQuery } from "@/lib/queries";
 import { INVOICE_STATUSES, labelOf } from "@/lib/labels";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
@@ -42,6 +42,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { tr } from "@/lib/i18n";
+import { isDemo } from "@/lib/demo/mode";
 
 type Billing = { client_name: string; client_nif: string; client_address: string };
 const EMPTY: Billing = { client_name: "", client_nif: "", client_address: "" };
@@ -132,9 +133,12 @@ export function InvoicesSection({
         </div>
         {isAdmin && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" onClick={() => setStudioOpen(true)}>
-              <Building2 /> {tr("Datos de Momento280")}
-            </Button>
+            {/* The studio's own details are off limits in the demo. */}
+            {!isDemo() && (
+              <Button variant="ghost" onClick={() => setStudioOpen(true)}>
+                <Building2 /> {tr("Datos de Momento280")}
+              </Button>
+            )}
             <Button variant="gold" disabled={!allowed} onClick={() => setCreating(true)}>
               <FilePlus2 /> {tr("Generar factura")}
             </Button>

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Camera } from "lucide-react";
 import { useRef } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Wedding } from "@/lib/queries";
 import { removeImages, uploadImage } from "@/lib/media";
 import { coupleInitials } from "@/lib/rules";

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { LANGS, setLang, tr, useLang, type Lang } from "@/lib/i18n";
 import type { Me } from "@/lib/queries";
 import { cn } from "@/lib/utils";

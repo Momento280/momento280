@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { costSettingsQuery } from "@/lib/queries";
 import { PRODUCT_CATEGORIES } from "@/lib/labels";
 import { HOUR_RATE, defaultWorkHours, formatEUR, workHoursCost } from "@/lib/rules";
@@ -11,8 +11,14 @@ import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { tr } from "@/lib/i18n";
+import { isDemo } from "@/lib/demo/mode";
+
 
 export const Route = createFileRoute("/_authenticated/_admin/ajustes")({
+  // The studio's settings are off limits in the demo.
+  beforeLoad: () => {
+    if (isDemo()) throw redirect({ to: "/inicio" });
+  },
   loader: ({ context }) => context.queryClient.ensureQueryData(costSettingsQuery),
   head: () => ({
     meta: [

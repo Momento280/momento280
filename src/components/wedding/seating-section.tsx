@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileUp, Lock, Plus, Search, Settings2, Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Tables } from "@/integrations/supabase/types";
 import { seatingQuery, type Role } from "@/lib/queries";
 import { buildSheetBlob, downloadBlob } from "@/lib/guest-files";

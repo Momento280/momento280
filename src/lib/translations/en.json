@@ -970,5 +970,15 @@
   "El archivo es demasiado grande para subirlo.": "The file is too large to upload.",
   "Subiendo…": "Uploading…",
   "Subiendo… {0} %": "Uploading… {0}%",
-  "Se admite cualquier tipo de archivo.": "Any file type is accepted."
+  "Se admite cualquier tipo de archivo.": "Any file type is accepted.",
+  "Ver demo": "Try demo",
+  "Estás en modo demo · Los datos son ficticios": "You are in demo mode · Data is fictional",
+  "Salir de demo": "Exit demo",
+  "Vista Admin": "Admin view",
+  "Vista Wedding Planner": "Wedding Planner view",
+  "Vista Novios": "Couple view",
+  "Ver la demo como": "View the demo as",
+  "Modo demo: no se ha enviado ningún email real.": "Demo mode: no real email was sent.",
+  "Este archivo de ejemplo no se puede descargar en modo demo.": "This sample file can't be downloaded in demo mode.",
+  "En modo demo no se leen fotos ni PDF: prueba con un Excel o un CSV.": "Demo mode doesn't read photos or PDFs: try an Excel or CSV file."
 }

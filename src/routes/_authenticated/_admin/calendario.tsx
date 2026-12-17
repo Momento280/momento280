@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { Calendar, dateFnsLocalizer, type View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Tables } from "@/integrations/supabase/types";
 import { localDay } from "@/lib/rules";
 import {

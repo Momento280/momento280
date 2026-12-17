@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { tr } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/language-switch";
+import { useQueryClient } from "@tanstack/react-query";
+import { exitDemo, startDemo } from "@/lib/demo/mode";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -31,12 +33,23 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const qc = useQueryClient();
+
+  /** Opens the platform with example data: no account, nothing real behind it. */
+  function enterDemo() {
+    startDemo();
+    qc.clear();
+    void navigate({ to: "/inicio" });
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     if (mode === "login") {
+      // A real sign-in always leaves any demo visit behind.
+      exitDemo();
+      qc.clear();
       const { error: err } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
@@ -126,6 +139,11 @@ function AuthPage() {
             <Button type="submit" size="xl" disabled={busy}>
               {mode === "login" ? tr("Entrar") : tr("Enviar enlace")}
             </Button>
+            {mode === "login" && (
+              <Button type="button" variant="outline" size="xl" onClick={enterDemo}>
+                {tr("Ver demo")}
+              </Button>
+            )}
           </form>
           <button
             type="button"

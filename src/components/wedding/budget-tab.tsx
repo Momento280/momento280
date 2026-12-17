@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, FileUp, Plus, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Tables } from "@/integrations/supabase/types";
 import { budgetChangesQuery, budgetQuery, productsQuery } from "@/lib/queries";
 import { BUDGET_STATUSES, labelOf } from "@/lib/labels";

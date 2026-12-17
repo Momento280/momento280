@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { usersQuery, type AppUser } from "@/lib/queries";
 import { roleLabel } from "@/lib/labels";
 import { createUser, updateUser } from "@/lib/users.functions";
+import { isDemo } from "@/lib/demo/mode";
+import { demoSaveUser } from "@/lib/demo/client";
 import { Field, PageHeader, Pill, SimpleSelect } from "@/components/bits";
 import { RouteError, RouteNotFound } from "@/components/route-states";
 import { Button } from "@/components/ui/button";
@@ -55,8 +57,13 @@ function UsersPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
 
   const save = useMutation({
-    mutationFn: async (d: Draft) =>
-      d.id
+    mutationFn: async (d: Draft): Promise<{ ok: true } | { ok: false; error: string }> => {
+      if (isDemo()) {
+        // Example users only: no real account is created or changed.
+        demoSaveUser(d);
+        return { ok: true };
+      }
+      return d.id
         ? update({
             data: {
               id: d.id,
@@ -74,7 +81,8 @@ function UsersPage() {
               role: d.role,
               password: d.password,
             },
-          }),
+          });
+    },
     onSuccess: (res) => {
       if (!res.ok) {
         toast.error(tr(res.error));

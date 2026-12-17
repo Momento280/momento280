@@ -5,9 +5,12 @@ import { ArrowRight, Clock, Eye, EyeOff, MessageCircle, Plus, Search, Send, X } 
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { prospectsQuery, type Prospect } from "@/lib/queries";
 import { sendProspectReminderNow } from "@/lib/prospect-budget-email.functions";
+import { isDemo } from "@/lib/demo/mode";
+import { demoSendProspectReminder } from "@/lib/demo/client";
+import { demoEmailNotice } from "@/lib/demo/notice";
 import { PROSPECT_SOURCES, PROSPECT_STATUSES, labelOf } from "@/lib/labels";
 import {
   PROSPECT_FOLLOWUP_DAYS,
@@ -96,7 +99,13 @@ function ProspectsPage() {
 
   const sendReminder = useServerFn(sendProspectReminderNow);
   const remind = useMutation({
-    mutationFn: (p: Prospect) => sendReminder({ data: { prospectId: p.id } }),
+    mutationFn: async (p: Prospect) => {
+      if (isDemo()) {
+        demoEmailNotice();
+        return { ok: true as const, email: demoSendProspectReminder(p.id) };
+      }
+      return sendReminder({ data: { prospectId: p.id } });
+    },
     onSuccess: (res) => {
       if (res.ok) toast.success(tr("Recordatorio enviado a {0}", { 0: res.email }));
       else if (res.error === "sin_email")

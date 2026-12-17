@@ -3,7 +3,7 @@ import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-ro
 import { ArrowLeft, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Briefing } from "@/lib/briefing";
 import { BRIEFING_STYLES } from "@/lib/labels";
 import { uploadFile, uploadImage } from "@/lib/media";

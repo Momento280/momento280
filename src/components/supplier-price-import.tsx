@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Download, Upload, XCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { downloadBlob, readTextFile } from "@/lib/guest-files";
 import { SUPPLIER_PRICE_CATEGORIES, UNIT_LABELS, labelOf } from "@/lib/labels";
 import {

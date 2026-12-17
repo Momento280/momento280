@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarHeart, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import {
   meQuery,
   usersQuery,

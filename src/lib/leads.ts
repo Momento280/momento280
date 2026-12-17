@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { listFolder, removeImages } from "@/lib/media";
 
 /** Deletes leads with their follow-up history, then their inspiration images. */

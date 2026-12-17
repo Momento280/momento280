@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Me } from "@/lib/queries";
 import { roleLabel } from "@/lib/labels";
 import { Wordmark } from "@/components/brand";
@@ -25,12 +25,15 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { tr } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/language-switch";
+import { DemoBanner, DemoPerspective } from "@/components/demo-bar";
+import { useDemoRole } from "@/lib/demo/mode";
+import { cn } from "@/lib/utils";
 
 const linkBase =
   "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
 const linkActive = { className: "bg-sidebar-accent text-sidebar-accent-foreground font-medium" };
 
-function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
+function AdminNav({ onNavigate, demo }: { onNavigate?: () => void; demo: boolean }) {
   const props = {
     className: linkBase,
     activeProps: linkActive,
@@ -68,9 +71,12 @@ function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
       <Link to="/plantillas" {...props}>
         <Mail className="size-4" /> {tr("Plantillas de email")}
       </Link>
-      <Link to="/ajustes" {...props}>
-        <Settings className="size-4" /> {tr("Ajustes")}
-      </Link>
+      {/* The studio's settings are off limits in the demo. */}
+      {!demo && (
+        <Link to="/ajustes" {...props}>
+          <Settings className="size-4" /> {tr("Ajustes")}
+        </Link>
+      )}
     </nav>
   );
 }
@@ -80,23 +86,32 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const isAdmin = me.role === "admin";
+  const demo = useDemoRole() !== null;
 
   async function signOut() {
     await qc.cancelQueries();
-    qc.clear();
+    // In the demo this ends the visit: there is no real account to sign out of.
     await supabase.auth.signOut();
+    qc.clear();
     void navigate({ to: "/auth", replace: true });
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className={cn("min-h-screen bg-background", demo && "pt-10")}>
+      {demo && <DemoBanner />}
+      {demo && <DemoPerspective />}
       {isAdmin && (
-        <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-sidebar p-4 lg:flex">
+        <aside
+          className={cn(
+            "fixed bottom-0 left-0 hidden w-60 flex-col border-r bg-sidebar p-4 lg:flex",
+            demo ? "top-10" : "top-0",
+          )}
+        >
           <Link to="/inicio" className="px-3 py-4">
             <Wordmark />
           </Link>
           <div className="mt-4 flex-1">
-            <AdminNav />
+            <AdminNav demo={demo} />
           </div>
           <p className="px-3 text-xs text-muted-foreground">
             {tr("Cartelería y diseño para bodas")}
@@ -104,7 +119,12 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         </aside>
       )}
       <div className={isAdmin ? "lg:pl-60" : ""}>
-        <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-sm">
+        <header
+          className={cn(
+            "sticky z-30 border-b bg-background/90 backdrop-blur-sm",
+            demo ? "top-10" : "top-0",
+          )}
+        >
           <div className="mx-auto grid h-16 max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-2">
               {isAdmin && (
@@ -123,7 +143,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
                     <SheetTitle className="px-3 py-4">
                       <Wordmark />
                     </SheetTitle>
-                    <AdminNav onNavigate={() => setMenuOpen(false)} />
+                    <AdminNav demo={demo} onNavigate={() => setMenuOpen(false)} />
                   </SheetContent>
                 </Sheet>
               )}
@@ -137,7 +157,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
                 <p className="text-xs text-muted-foreground">{roleLabel(me.role)}</p>
               </div>
               <LanguageSwitch userId={me.id} />
-              {me.role && <NotificationsBell role={me.role} />}
+              {me.role && <NotificationsBell key={me.id} role={me.role} />}
               <Button
                 variant="ghost"
                 size="icon"

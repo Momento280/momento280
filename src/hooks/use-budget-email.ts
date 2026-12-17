@@ -3,13 +3,21 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { sendBudgetEmail } from "@/lib/lead-emails.functions";
 import { tr } from "@/lib/i18n";
+import { isDemo } from "@/lib/demo/mode";
+import { demoEmailNotice } from "@/lib/demo/notice";
 
 /** Sends the "Presupuesto enviado" email after a lead has been moved to that status. */
 export function useBudgetEmail() {
   const qc = useQueryClient();
   const send = useServerFn(sendBudgetEmail);
   return useMutation({
-    mutationFn: (leadId: string) => send({ data: { leadId } }),
+    mutationFn: async (leadId: string) => {
+      if (isDemo()) {
+        demoEmailNotice();
+        return { outcome: "no_aplica" as const };
+      }
+      return send({ data: { leadId } });
+    },
     onSuccess: ({ outcome }) => {
       if (outcome === "enviado")
         toast.success(tr("Se ha enviado al lead el email de presupuesto."));

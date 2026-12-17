@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { suppliersQuery, weddingSuppliersQuery } from "@/lib/queries";
 import { SUPPLIER_STATUSES, SUPPLIER_TYPES, labelOf } from "@/lib/labels";
 import { EmptyState, SimpleSelect } from "@/components/bits";

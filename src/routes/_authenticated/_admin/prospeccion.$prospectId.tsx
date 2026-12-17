@@ -18,11 +18,14 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { productsQuery, prospectQuery, usersQuery, type Prospect } from "@/lib/queries";
 import { PROSPECT_SOURCES, PROSPECT_STATUSES, labelOf } from "@/lib/labels";
 import { budgetPdfName, downloadBudgetPdf } from "@/lib/budget-pdf";
 import { sendProspectBudget } from "@/lib/prospect-budget-email.functions";
+import { isDemo } from "@/lib/demo/mode";
+import { demoSendProspectBudget } from "@/lib/demo/client";
+import { demoEmailNotice } from "@/lib/demo/notice";
 import {
   VAT_PERCENTAGES,
   budgetTotal,
@@ -181,6 +184,10 @@ function ProspectView({
   const send = useMutation({
     mutationFn: async () => {
       if (!(await saveEmail())) return null;
+      if (isDemo()) {
+        demoEmailNotice();
+        return { ok: true as const, email: demoSendProspectBudget(prospect.id), pdf: true };
+      }
       return sendBudget({ data: { prospectId: prospect.id } });
     },
     onSuccess: (res) => {

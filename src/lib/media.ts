@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { tr } from "@/lib/i18n";
+import { isDemo } from "@/lib/demo/mode";
+import { demoHasFile } from "@/lib/demo/client";
+import { toast } from "sonner";
 
 const BUCKET = "media";
 
@@ -103,7 +106,8 @@ export async function uploadFile(
       .slice(0, 60) || "archivo";
   const path = `${folder}/${crypto.randomUUID()}__${base}${ext ? `.${ext}` : ""}`;
   const contentType = CONTENT_TYPES[ext] ?? (file.type || "application/octet-stream");
-  if (file.size >= RESUMABLE_FROM) {
+  // Demo files stay in the browser, so they never take the resumable route to real storage.
+  if (file.size >= RESUMABLE_FROM && !isDemo()) {
     try {
       await uploadInPieces(path, file, contentType, onProgress);
     } catch (error) {
@@ -143,6 +147,20 @@ export async function removeImages(paths: string[]): Promise<void> {
 
 /** Starts the download of a private file under a friendly name. */
 export async function downloadMedia(path: string, filename: string): Promise<void> {
+  if (isDemo()) {
+    if (!demoHasFile(path)) {
+      toast.info(tr("Este archivo de ejemplo no se puede descargar en modo demo."));
+      return;
+    }
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60);
+    const link = document.createElement("a");
+    link.href = data?.signedUrl ?? "";
+    link.download = filename;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.click();
+    return;
+  }
   const { data, error } = await supabase.storage
     .from(BUCKET)
     .createSignedUrl(path, 60, { download: filename });

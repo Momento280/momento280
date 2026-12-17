@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Download, Loader2, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Tables } from "@/integrations/supabase/types";
 import {
   GUEST_TEMPLATE_ROWS,
@@ -14,6 +14,8 @@ import {
   readGuestFile,
 } from "@/lib/guest-files";
 import { readGuestListImage } from "@/lib/guest-import.functions";
+import { isDemo } from "@/lib/demo/mode";
+
 import {
   GUEST_FIELDS,
   cleanGuestDrafts,
@@ -107,6 +109,7 @@ export function ImportGuestsDialog({
       if (!kind) throw new Error("formato");
       setFileName(file.name);
       if (kind === "image") {
+        if (isDemo()) throw new Error("demo");
         const result = await readImage({ data: { image: await imageToDataUrl(file) } });
         if (result.error) throw new Error("imagen");
         return { id, parsed: { kind: "list" as const, guests: cleanGuestDrafts(result.guests) } };
@@ -138,7 +141,9 @@ export function ImportGuestsDialog({
     },
     onError: (e) =>
       toast.error(
-        e.message === "formato"
+        e.message === "demo"
+          ? tr("En modo demo no se leen fotos ni PDF: prueba con un Excel o un CSV.")
+          : e.message === "formato"
           ? tr("Formato no admitido. Sube un Excel, CSV, Word (.docx) o una foto.")
           : e.message === "imagen"
             ? tr("No se ha podido leer la foto. Prueba con una imagen más nítida.")

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import type { Tables } from "@/integrations/supabase/types";
 import { designsQuery, meQuery, type Role } from "@/lib/queries";
 import { DESIGN_STATUSES, MODIFICATION_STATUSES, labelOf, roleLabel } from "@/lib/labels";

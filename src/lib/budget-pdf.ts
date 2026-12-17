@@ -9,7 +9,7 @@ import {
   vatLabel,
 } from "@/lib/rules";
 import { tr } from "@/lib/i18n";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 
 export type PdfLine = {
   name: string;

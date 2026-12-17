@@ -6,8 +6,10 @@ import { es } from "date-fns/locale";
 import { CalendarDays, Check, MapPin, MessageCircle, RotateCcw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { emailBudgetAccepted } from "@/lib/prospect-public.functions";
+import { isDemo } from "@/lib/demo/mode";
+import { demoHasToken } from "@/lib/demo/client";
 import { publicBudgetQuery, type PublicBudget, type PublicBudgetLine } from "@/lib/queries";
 import { PRODUCT_CATEGORIES, labelEs } from "@/lib/labels";
 import {
@@ -160,6 +162,8 @@ function Budget({ token, budget }: { token: string; budget: OpenBudget }) {
       const { error } = await supabase.rpc("accept_prospect_budget", { p_token: token });
       if (error) throw new Error(error.message);
       // The team's notice already exists; its email is a courtesy that must not undo the acceptance.
+      // An example budget of the demo has no team to email.
+      if (isDemo() && demoHasToken(token)) return;
       await notifyTeam({ data: { token } }).catch(() => undefined);
     },
     onSuccess: () => {

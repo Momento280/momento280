@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Mail, Phone, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { suppliersQuery } from "@/lib/queries";
 import { SUPPLIER_TYPES, labelOf } from "@/lib/labels";
 import { EmptyState, Field, PageHeader, Pill, SimpleSelect } from "@/components/bits";

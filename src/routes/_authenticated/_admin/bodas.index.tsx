@@ -4,7 +4,7 @@ import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { marginsQuery, usersQuery, weddingsQuery } from "@/lib/queries";
 import { marginsByGroup } from "@/lib/rules";
 import { WEDDING_STATUSES } from "@/lib/labels";

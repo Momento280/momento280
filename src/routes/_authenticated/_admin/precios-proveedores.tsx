@@ -4,7 +4,7 @@ import { Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/db";
 import { supplierPricesQuery, suppliersQuery } from "@/lib/queries";
 import { SUPPLIER_PRICE_CATEGORIES, UNIT_LABELS, labelOf } from "@/lib/labels";
 import { formatDate, formatEUR, suggestedSalePrice } from "@/lib/rules";
